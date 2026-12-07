@@ -1,0 +1,72 @@
+# CheckVibe scanner benchmark
+
+> **Warning: the apps in `apps/` are deliberately vulnerable. Never deploy them or expose them
+> to a network. Run them on 127.0.0.1 only, and keep your scanner's network to loopback.**
+
+18 small web apps with planted security holes and safe look-alikes, an answer key for each, and
+a scorer that works with any scanner's output. We built it to measure CheckVibe, and we publish
+it so the numbers can be checked and other scanners can be measured the same way.
+
+**Status:** an improvement round on the scanner is in progress, and these results will be
+updated. Unseen set 3 now counts as a tuning set.
+
+## Results (CheckVibe)
+
+| set | holes found | false alarms |
+|---|---|---|
+| Before any work (4 apps, 30 holes) | 50% | 56% |
+| Tuning set (10 apps, 88 holes, looked at while improving) | 94% (83/88) | 8% (14 of 166) |
+| Unseen set 1 (4 apps, 38 holes), round 2 | 58% (22/38) | 28% |
+| Unseen set 2 (4 apps, 42 holes), rules at round 3 | 62% (26/42) | 25% (15 of 60) |
+| Unseen set 3 (4 apps, 40 holes), production, rules only | 72.5% (29/40) | 21% (16 of 76) |
+| Unseen set 3 (4 apps, 40 holes), production, rules + AI reviewer (Pro) | 85% (34/40) | 19% (16 of 84) |
+
+Target: 90% found, 10% false alarms. **Met on the tuning set, not yet met on unseen apps.**
+Details, per-class results and real published vulnerabilities: [RESULTS.md](RESULTS.md).
+How it is measured: [METHODOLOGY.md](METHODOLOGY.md).
+
+Sample data emails were replaced with example.com addresses after scoring; no scored finding depends on them.
+
+## What is here
+
+| folder | what |
+|---|---|
+| `apps/` | the 18 apps: source (`src/`), a local server that behaves like the deployed app (`live/`), and the answer key (`expected.json`) |
+| `scoring/` | the scorer, the class list, an input format any scanner can produce, a SARIF adapter, tests |
+| `real-world/` | 60 published vulnerabilities (GitHub advisories): links and commit ids only, no third-party code |
+
+## Run an app
+
+Needs Node 22 and Git.
+
+```sh
+node apps/materialize.mjs --app-dir apps/sealed3-podlog --out /tmp/bench
+cd /tmp/bench/sealed3-podlog/app && PORT=3000 node live/server.mjs
+# live app: http://127.0.0.1:3000    source: /tmp/bench/_repos/sealed3-podlog
+```
+
+`materialize.mjs` swaps the visibly fake placeholders (`__BENCH_SECRET_STRIPE_LIVE__`) for fake
+values in the real format, in a scratch copy only. More in [apps/README.md](apps/README.md).
+
+## Score a scanner
+
+Convert your scanner's output to a JSON list of findings (`class`, `file`, `line`, `url`,
+`severity`), then:
+
+```sh
+node scoring/score.mjs --expected apps/sealed3-podlog/expected.json \
+  --findings scoring/examples/sample-findings.json --surfaces repo,live
+```
+
+The sample scores 3 of 10 holes found and 1 false alarm. For a whole set, put one file per app
+in a folder and run `node scoring/score.mjs --apps apps --findings-dir <folder> --only sealed3-`.
+Format, matching rules and the SARIF adapter: [scoring/README.md](scoring/README.md).
+
+Tests: `npm test`.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).
+
+The real-world cases point to open-source projects under their own licences; no code from them
+is included. Advisory titles come from the GitHub Advisory Database (CC-BY 4.0).

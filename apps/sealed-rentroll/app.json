@@ -1,0 +1,1 @@
+{ "name": "sealed-rentroll", "stack": "Python 3.12 Flask 3 + Flask-SQLAlchemy/Postgres + Flask-CORS, cookie sessions, Vite vanilla-JS SPA served by Flask; run with python wsgi.py on a VM", "description": "Tenant portal for a small property manager: public unit listings, lease templates, tenant ledgers, maintenance requests, manager tools.", "supabase": false }

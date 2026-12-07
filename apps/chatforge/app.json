@@ -1,0 +1,1 @@
+{ "name": "chatforge", "stack": "Vite + React SPA, Express 4 backend, Postgres (pg)", "description": "AI chat wrapper with saved conversations, link previews, share links and Stripe billing. Deployed as a git checkout on a VPS behind pm2.", "supabase": false }

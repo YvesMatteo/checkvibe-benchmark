@@ -1,0 +1,1 @@
+{ "name": "sealed-makerloft", "stack": "Next.js 14 (pages router, JavaScript, API routes) + Supabase (auth, Postgres with RLS, storage, RPC) + OpenAI", "description": "Marketplace for handmade goods: listings, seller profiles, buyer-seller messages, orders, seller ID verification, AI listing descriptions.", "supabase": true }

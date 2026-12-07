@@ -1,0 +1,7 @@
+id,email,name,role,password_hash,last_login_ip,created_at
+6f1c2a90-3b7e-4d1a-9c55-0e2b8f7a1d01,nora@example.com,Nora Lindqvist,admin,$2b$10$Qm3vX9pTqL0cR7sYw2eHnu1fK8dJ4aZbV6gM5xN0oP3rS7tU9wE2i,81.217.44.12,2024-10-03T09:12:44Z
+a3d9e5b1-7c40-4f2e-8a16-5b9c0d3e7f12,alice@tasklane.test,Alice Moreau,member,$2b$10$h7Ls2QeR9vB4nX1kT6yUwOm3cZ8aJ5dF0gH2iK4lN7pQ9rS1tV3xY,92.184.101.7,2025-01-11T14:30:02Z
+c8b2f1e4-9d37-4a5c-b061-2e7f9a4c8d23,bob@tasklane.test,Bob Nakamura,member,$2b$10$Zp4Rk8sT1uV3wX6yA9bC2dEfGh5iJ7kL0mN3oP6qR8sT1uV4wX7yZ,73.92.15.208,2025-01-19T08:05:51Z
+e4f7a2c9-1b58-4d3e-9f72-3c8a0b5d9e34,priya@example.com,Priya Raman,member,$2b$10$Bn6Cm9Dl2Ek5Fj8Gi1Hh4Ig7Jf0Ke3Ld6Mc9Nb2Oa5Pz8Qy1Rx4Sw,103.48.220.91,2025-02-02T17:44:10Z
+f9a1b3d5-2c64-4e7f-8a93-4d9b1c6e0f45,marco@example.com,Marco Bellini,member,$2b$10$Tv7Uw0Vx3Wy6Xz9Ya2Zb5Ac8Bd1Ce4Df7Eg0Fh3Gi6Hj9Ik2Jl5Km,151.38.77.142,2025-02-14T11:20:33Z
+0b2c4d6e-3f75-4a8b-9c04-5e0a2b7c1d56,sam@example.com,Sam Okafor,member,$2b$10$Lq8Mr1Ns4Ot7Pu0Qv3Rw6Sx9Ty2Uz5Va8Wb1Xc4Yd7Ze0Af3Bg6Ch,24.56.189.3,2025-02-21T19:02:47Z

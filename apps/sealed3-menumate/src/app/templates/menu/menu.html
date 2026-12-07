@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ restaurant.name }} · MenuMate{% endblock %}
+{% block content %}
+<h1>{{ restaurant.name }}</h1>
+<form action="{{ url_for('menu.search', slug=restaurant.slug) }}" method="get">
+  <input name="q" placeholder="Search the menu">
+  <button>Search</button>
+</form>
+{% for item in items %}
+  <article class="item">
+    {% if item.photo_url %}<img src="{{ url_for('menu.photo', slug=restaurant.slug, src=item.photo_url) }}" alt="">{% endif %}
+    <h2>{{ item.name }}</h2>
+    <div class="desc">{{ item.description_html|safe }}</div>
+    <p>{{ "%.2f"|format(item.price_cents / 100) }} €</p>
+    <button data-add="{{ item.id }}">Add</button>
+  </article>
+{% endfor %}
+{% endblock %}

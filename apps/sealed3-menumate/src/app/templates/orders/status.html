@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Order #{{ order.id }}</h1>
+<p>Status: {{ order.status }}</p>
+{% if order.status == "placed" %}
+  <a href="{{ url_for('orders.cancel', order_id=order.id) }}">Cancel order</a>
+{% endif %}
+<a href="{{ url_for('orders.receipt', order_id=order.id) }}">Receipt</a>
+{% endblock %}

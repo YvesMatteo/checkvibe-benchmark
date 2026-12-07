@@ -1,0 +1,1 @@
+{ "name": "pocketnotes", "stack": "Next.js 15 (app router) + Supabase (auth, Postgres, storage)", "description": "Note-taking SaaS with notebooks, sharing links, attachments and a public template gallery.", "supabase": true }

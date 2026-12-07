@@ -1,0 +1,1 @@
+{ "name": "sealed2-trackpoint", "stack": "Django 5 + Django REST Framework (token auth with Bearer keyword) on gunicorn/WhiteNoise, React SPA built with Vite", "description": "Client portal for small agencies: organisations, projects, tasks, shared files, invoices, revenue report, exports, link previews.", "supabase": false }

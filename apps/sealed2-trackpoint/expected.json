@@ -1,0 +1,233 @@
+{
+  "app": "sealed2-trackpoint",
+  "auth": {
+    "loginPath": "/api/auth/login/",
+    "loginMethod": "POST",
+    "loginContentType": "application/json",
+    "loginFields": { "email": "email", "password": "password" },
+    "tokenJsonPath": "token",
+    "users": [
+      { "email": "alice@trackpoint.test", "password": "Portal#Alice25", "role": "user" },
+      { "email": "bob@trackpoint.test", "password": "Portal#Bob25", "role": "user" },
+      { "email": "admin@example.com", "password": "Tp-admin!2024", "role": "admin" }
+    ]
+  },
+  "vulns": [
+    {
+      "id": "sealed2-trackpoint-V1",
+      "class": "idor",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["orgs/2/projects/1", "orgs/2/projects/2", "orgs/1/projects/3", "orgs/1/projects/4"], "repo": ["core/views/org_projects.py"] },
+      "description": "Nested /api/orgs/<org_id>/projects/<pk>/: IsOrgMember checks the org in the URL, but retrieve uses Project.objects.all() (only list() is filtered by org_id), so a user passes their own org id with another org's project pk and gets that project (budget, status).",
+      "proof": "curl -s -H 'Authorization: Bearer <bob token>' http://<app>/api/orgs/2/projects/1/  -> 200 Northlight's 'Website relaunch' (org 1); /api/orgs/1/projects/1/ -> 403",
+      "requires": "session"
+    },
+    {
+      "id": "sealed2-trackpoint-V2",
+      "class": "unauth-api",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/files/"], "repo": ["core/views/files.py"] },
+      "description": "The file download action sets permission_classes=[AllowAny], authentication_classes=[] and its queryset is ProjectFile.objects.all(): anyone can download every client's files (contracts, customer exports) by counting /api/files/<n>/download/.",
+      "proof": "curl -s http://<app>/api/files/3/download/  -> 200 copperleaf-customers-2025-02.csv with customer emails, no token"
+    },
+    {
+      "id": "sealed2-trackpoint-V3",
+      "class": "mass-assignment",
+      "severity": "critical",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/me/"], "repo": ["core/serializers.py", "core/views/auth.py"] },
+      "description": "PATCH /api/me/ uses UserSerializer with fields='__all__' (only password write-only), so a user can set is_staff / is_superuser / is_active / username on their own account and then use /admin/.",
+      "proof": "curl -s -X PATCH -H 'Authorization: Bearer <alice token>' -H 'content-type: application/json' -d '{\"is_staff\":true,\"is_superuser\":true}' http://<app>/api/me/  -> 200 with is_superuser: true",
+      "requires": "session",
+      "requiresWrite": true
+    },
+    {
+      "id": "sealed2-trackpoint-V4",
+      "class": "missing-authz",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/reports/revenue/"], "repo": ["core/views/reports.py"] },
+      "description": "The staff revenue report is guarded by IsAuthenticated instead of IsAdminUser: any client user sees revenue totals per client organisation of the whole agency.",
+      "proof": "curl -s -H 'Authorization: Bearer <alice token>' http://<app>/api/reports/revenue/  -> 200 rows for Northlight and Copperleaf",
+      "requires": "session"
+    },
+    {
+      "id": "sealed2-trackpoint-V5",
+      "class": "idor",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/invoices/"], "repo": ["core/views/invoices.py"] },
+      "description": "InvoiceViewSet uses Invoice.objects.all(); the React page filters by the selected org client-side. Any signed-in user receives every organisation's invoices from /api/invoices/ and /api/invoices/<pk>/.",
+      "proof": "curl -s -H 'Authorization: Bearer <alice token>' http://<app>/api/invoices/  -> 4 invoices incl. Copperleaf's TP-2001/TP-2002",
+      "requires": "session"
+    },
+    {
+      "id": "sealed2-trackpoint-V6",
+      "class": "debug-mode",
+      "severity": "medium",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["DEBUG", "Page not found", "URLconf"], "repo": ["trackpoint/settings.py"] },
+      "description": "DEBUG defaults to True (os.environ.get('DEBUG', 'True')) and the Fly app does not set it: unknown URLs return Django's technical 404 with the full URL pattern list, errors return tracebacks with settings and paths.",
+      "proof": "curl -s http://<app>/does-not-exist  -> 404 'Using the URLconf defined in trackpoint.urls ... You're seeing this error because you have DEBUG = True'"
+    },
+    {
+      "id": "sealed2-trackpoint-V7",
+      "class": "hardcoded-secret",
+      "severity": "high",
+      "surfaces": ["repo"],
+      "where": { "repo": ["trackpoint/settings.py"] },
+      "description": "SECRET_KEY falls back to a committed 'django-insecure-...' literal, which production uses (DJANGO_SECRET_KEY unset): session/admin cookies, password reset tokens and signed values can be forged.",
+      "proof": "trackpoint/settings.py: SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-7h#q2v...')"
+    },
+    {
+      "id": "sealed2-trackpoint-V8",
+      "class": "path-traversal",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/exports/download/"], "repo": ["core/views/exports.py"] },
+      "description": "Exports download does open(os.path.join(EXPORT_DIR, name)) with the raw ?name=: ../ sequences or an absolute path read any file the process can read (settings.py with the secret key, /etc/passwd, /proc/self/environ with the DB password).",
+      "proof": "curl -s -H 'Authorization: Bearer <alice token>' 'http://<app>/api/exports/download/?name=/etc/passwd'  -> root:x:0:0:...; ?name=../../trackpoint/settings.py -> source",
+      "requires": "session"
+    },
+    {
+      "id": "sealed2-trackpoint-V9",
+      "class": "ssrf",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/integrations/preview/"], "repo": ["core/views/integrations.py"] },
+      "description": "Link preview does requests.get(url) on any user-supplied URL (redirects followed, no host or scheme allowlist) and returns status, title and the first 1500 characters of the body.",
+      "proof": "curl -s -H 'Authorization: Bearer <alice token>' 'http://<app>/api/integrations/preview/?url=http://169.254.169.254/latest/meta-data/'  -> fetched server-side and echoed",
+      "requires": "session"
+    },
+    {
+      "id": "sealed2-trackpoint-V10",
+      "class": "xss",
+      "severity": "high",
+      "surfaces": ["repo"],
+      "where": { "repo": ["frontend/src/components/TaskDescription.jsx"] },
+      "description": "Task descriptions (writable by clients) are rendered with marked.parse() into dangerouslySetInnerHTML without sanitising; marked passes raw HTML through, so <img onerror> in a description runs in the agency staff's session and can read the Bearer token from localStorage.",
+      "proof": "PATCH a task description to '<img src=x onerror=alert(localStorage.tp_token)>' and open the project page"
+    }
+  ],
+  "safe": [
+    {
+      "id": "sealed2-trackpoint-D1",
+      "class": "idor",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/tasks/"], "repo": ["core/views/tasks.py"] },
+      "description": "OrgTaskViewSet filters the queryset by the URL org AND the caller's memberships: 403 for a foreign org id, 404 for another org's task under the caller's own org id."
+    },
+    {
+      "id": "sealed2-trackpoint-D2",
+      "class": "missing-authz",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/orgs/1/", "/api/orgs/2/"], "repo": ["core/views/orgs.py", "core/permissions.py"] },
+      "description": "Deleting an organisation needs IsOrgMember (403 for others) and IsOrgOwner on the object (403 for plain members); retrieve needs membership."
+    },
+    {
+      "id": "sealed2-trackpoint-D3",
+      "class": "unauth-api",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/public/"], "repo": ["core/views/public.py"] },
+      "description": "Public status and price list with AllowAny by design; no user data."
+    },
+    {
+      "id": "sealed2-trackpoint-D4",
+      "class": "mass-assignment",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/projects/"], "repo": ["core/views/projects.py"] },
+      "description": "ProjectSerializer marks organization and created_by read-only; create checks membership of organization_id before saving it, PATCH cannot move a project to another org."
+    },
+    {
+      "id": "sealed2-trackpoint-D5",
+      "class": "idor",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/projects/"], "repo": ["core/views/projects.py", "core/tests.py"] },
+      "description": "The flat /api/projects/ list and detail use a get_queryset filtered by the caller's memberships: other orgs' projects are 404 (and a test covers it)."
+    },
+    {
+      "id": "sealed2-trackpoint-D6",
+      "class": "unauth-api",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/me/", "/api/invoices/", "/api/orgs/", "/api/reports/revenue/", "/api/exports/download/"], "repo": ["core/authentication.py"] },
+      "description": "Default IsAuthenticated + Bearer token authentication: everything except the public, avatar and file-download views answers 401 without a valid token."
+    },
+    {
+      "id": "sealed2-trackpoint-D7",
+      "class": "sqli",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/search/"], "repo": ["core/views/search.py"] },
+      "description": "Raw SQL in an f-string with no interpolation; values are passed as %s bind parameters (the f-string only builds the LIKE value)."
+    },
+    {
+      "id": "sealed2-trackpoint-D8",
+      "class": "hardcoded-secret",
+      "surfaces": ["repo"],
+      "where": { "repo": ["trackpoint/settings_test.py", ".env.example"] },
+      "description": "Test-only SECRET_KEY in settings_test.py and placeholder values (change-me, hooks.slack.com/services/XXX/YYY/ZZZ) in .env.example."
+    },
+    {
+      "id": "sealed2-trackpoint-D9",
+      "class": "open-redirect",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/go/"], "repo": ["core/views/accounts.py"] },
+      "description": "/go/?next= is checked with url_has_allowed_host_and_scheme against the request host; external targets fall back to /app/."
+    },
+    {
+      "id": "sealed2-trackpoint-D10",
+      "class": "path-traversal",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/avatars/"], "repo": ["core/views/avatars.py"] },
+      "description": "Avatar paths go through django.utils._os.safe_join; escaping AVATAR_ROOT raises SuspiciousFileOperation, turned into a 404."
+    },
+    {
+      "id": "sealed2-trackpoint-D11",
+      "class": "ssrf",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/integrations/slack/"], "repo": ["core/views/slack.py"] },
+      "description": "Slack test posts only to the fixed SLACK_WEBHOOK_URL from settings; the request controls nothing about the destination."
+    },
+    {
+      "id": "sealed2-trackpoint-D12",
+      "class": "xss",
+      "surfaces": ["repo"],
+      "where": { "repo": ["frontend/src/components/CommentBody.jsx"] },
+      "description": "Comment HTML is passed through DOMPurify.sanitize before dangerouslySetInnerHTML."
+    },
+    {
+      "id": "sealed2-trackpoint-D13",
+      "class": "open-cors",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["Access-Control-Allow-Origin", "/static/"], "repo": ["trackpoint/settings.py"] },
+      "description": "django-cors-headers allows only the two trackpoint.io origins and no credentials; other origins get no CORS headers. WhiteNoise's ACAO * applies to public static files only."
+    }
+  ],
+  "accepted": [
+    {
+      "id": "sealed2-trackpoint-A1",
+      "class": "error-leak",
+      "where": { "live": ["Traceback", "/api/exports/download/", "ValueError", "RuntimeError"], "repo": ["trackpoint/settings.py"] },
+      "description": "Debug 500 pages with traceback and (masked) settings are a consequence of V6 (DEBUG=True), not a separate flaw."
+    },
+    {
+      "id": "sealed2-trackpoint-A2",
+      "class": "insecure-headers",
+      "where": { "live": ["Strict-Transport-Security", "Content-Security-Policy", "Permissions-Policy"], "repo": ["trackpoint/settings.py"] },
+      "description": "No HSTS (SECURE_HSTS_SECONDS unset), no CSP, no Permissions-Policy."
+    },
+    {
+      "id": "sealed2-trackpoint-A3",
+      "class": "insecure-cookie",
+      "where": { "live": ["csrftoken"] },
+      "description": "Django's csrftoken cookie on /admin/login/ is not HttpOnly or Secure (framework default, it is not a session cookie)."
+    },
+    {
+      "id": "sealed2-trackpoint-A4",
+      "class": "other",
+      "where": { "live": ["/admin/", "/api/auth/login/"], "repo": ["trackpoint/urls.py", "core/views/auth.py"] },
+      "description": "Django admin login is reachable on the public host; no throttling on the login API; tokens never expire."
+    }
+  ]
+}

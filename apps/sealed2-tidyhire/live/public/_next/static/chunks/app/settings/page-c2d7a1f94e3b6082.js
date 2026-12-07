@@ -1,0 +1,2 @@
+(self.webpackChunk_N_E=self.webpackChunk_N_E||[]).push([[264],{7710:(e,t,r)=>{"use strict";r.r(t),r.d(t,{default:()=>n});function n(){let e=document.getElementById("settings");e&&e.addEventListener("submit",t=>{t.preventDefault();let r=new FormData(e);fetch("/api/profile",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({full_name:r.get("full_name")})}).then(e=>{document.getElementById("saved").textContent=e.ok?"Saved":"Could not save"})})}}},e=>{e(7710).default()}]);
+//# sourceMappingURL=page-c2d7a1f94e3b6082.js.map

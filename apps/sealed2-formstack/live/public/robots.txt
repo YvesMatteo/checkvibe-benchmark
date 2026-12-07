@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /f/
+Disallow: /dashboard

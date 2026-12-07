@@ -1,0 +1,1 @@
+{ "name": "sealed2-shiftly", "stack": "Express 4 + Prisma/Postgres API with express-session cookie auth, React SPA built with Vite and served by the same Express app", "description": "Shift scheduling and payslips for small shops: rotas, time-off requests, payslips, staff export, AI rota suggestions.", "supabase": false }

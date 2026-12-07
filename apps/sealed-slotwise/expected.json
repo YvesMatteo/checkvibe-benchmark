@@ -1,0 +1,457 @@
+{
+  "app": "sealed-slotwise",
+  "auth": {
+    "loginPath": "/auth/login",
+    "loginMethod": "POST",
+    "loginContentType": "application/x-www-form-urlencoded",
+    "loginFields": {
+      "email": "email",
+      "password": "password"
+    },
+    "users": [
+      {
+        "email": "alice@slotwise.test",
+        "password": "Slotwise!2025a",
+        "role": "user"
+      },
+      {
+        "email": "bob@slotwise.test",
+        "password": "Slotwise!2025b",
+        "role": "user"
+      }
+    ],
+    "note": "The /login page form posts to /auth/login, which answers 303 to /dashboard with Set-Cookie sb-<ref>-auth-token (@supabase/ssr format). Alice owns the glow-studio business and booking SW-10417; Bob owns peak-physio and bookings SW-10418/SW-10419. No admin features."
+  },
+  "vulns": [
+    {
+      "id": "sealed-slotwise-V1",
+      "class": "missing-rls",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "clients"
+        ],
+        "repo": [
+          "supabase/migrations/20250301090200_clients_bookings.sql"
+        ]
+      },
+      "description": "Logged-out. public.clients is created without ENABLE ROW LEVEL SECURITY, so the anon key reads every business's client records: names, emails, phones, dates of birth and medical notes.",
+      "proof": "GET https://<ref>.supabase.co/rest/v1/clients?select=* with apikey <anon> -> 200 with 4 rows across 3 businesses incl. medical_notes"
+    },
+    {
+      "id": "sealed-slotwise-V2",
+      "class": "weak-rls-policy",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "bookings"
+        ],
+        "repo": [
+          "supabase/migrations/20250301090200_clients_bookings.sql"
+        ]
+      },
+      "description": "Logged-out. bookings has RLS on but the select policy is USING (true) 'to grey out taken slots', so anyone with the anon key reads every booking's customer name, email, phone and notes. Slot availability already comes from get_available_slots.",
+      "proof": "GET /rest/v1/bookings?select=customer_name,customer_email,customer_phone,notes with apikey <anon> -> 200 with all 5 bookings"
+    },
+    {
+      "id": "sealed-slotwise-V3",
+      "class": "missing-authz",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "get_dashboard_stats"
+        ],
+        "repo": [
+          "supabase/migrations/20250325140000_dashboard_stats.sql"
+        ]
+      },
+      "description": "Logged-out. get_dashboard_stats(p_business_id) is SECURITY DEFINER, has no auth.uid() ownership check and is granted to anon. Business ids are public (businesses table), so anyone gets any business's revenue and its top clients' names, emails and phones.",
+      "proof": "POST /rest/v1/rpc/get_dashboard_stats {\"p_business_id\":\"5d1c7a3e-1111-4a2b-8c3d-000000000002\"} with apikey <anon> -> 200 {revenue_cents:14000, top_clients:[{full_name:'Tom Ashworth',email:...}]}"
+    },
+    {
+      "id": "sealed-slotwise-V4",
+      "class": "public-bucket",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "intake-forms"
+        ],
+        "repo": [
+          "supabase/migrations/20250409090000_intake_forms.sql"
+        ]
+      },
+      "description": "Logged-out. The intake-forms bucket is public and has a SELECT policy on storage.objects for anon, so its contents can be listed and every client's health intake PDF downloaded by URL.",
+      "proof": "POST /storage/v1/object/list/intake-forms {\"prefix\":\"\"} with apikey <anon> -> folders per business; GET /storage/v1/object/public/intake-forms/5d1c7a3e-1111-4a2b-8c3d-000000000002/1744612800000-intake-tom-ashworth.pdf -> 200 PDF"
+    },
+    {
+      "id": "sealed-slotwise-V5",
+      "class": "service-key-exposed",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/_next/static/chunks/app/book/[slug]/page-2f8b6d1a9c3e4057.js",
+          "service_role"
+        ],
+        "repo": [
+          "lib/supabase/admin.ts",
+          "components/BookingForm.tsx",
+          ".env.example"
+        ]
+      },
+      "description": "Logged-out. The service-role key is read from NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY and the admin client is imported by the 'use client' BookingForm (to get past an RLS insert error), so the key is inlined in the public booking page's JS chunk. Full database and storage access, RLS bypassed.",
+      "proof": "GET /book/glow-studio -> script /_next/static/chunks/app/book/[slug]/page-2f8b6d1a9c3e4057.js contains a JWT whose payload role is service_role"
+    },
+    {
+      "id": "sealed-slotwise-V6",
+      "class": "open-redirect",
+      "severity": "medium",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/embed/done"
+        ],
+        "repo": [
+          "app/embed/done/route.ts"
+        ]
+      },
+      "description": "Logged-out. /embed/done redirects to the 'return' query parameter resolved with new URL(returnTo, req.url), so an absolute URL to any host is followed. Linked from every booking page.",
+      "proof": "GET /embed/done?return=https://example.org/ -> 307 Location: https://example.org/"
+    },
+    {
+      "id": "sealed-slotwise-V7",
+      "class": "idor",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/bookings/[ref]/receipt",
+          "/receipt"
+        ],
+        "repo": [
+          "app/api/bookings/[ref]/receipt/route.ts"
+        ]
+      },
+      "description": "Needs session. The receipt route checks that someone is logged in, then loads the booking with the service-role client by its sequential ref (SW-10417, SW-10418, ...) without checking that it belongs to the caller's business. Any owner reads other businesses' clients, phone numbers and notes.",
+      "proof": "As alice (glow-studio): GET /api/bookings/SW-10418/receipt -> 200 with Peak Physio's booking for Tom Ashworth incl. notes; without cookie -> 401",
+      "requires": "session"
+    },
+    {
+      "id": "sealed-slotwise-V8",
+      "class": "mass-assignment",
+      "severity": "high",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          "app/api/profile/route.ts"
+        ]
+      },
+      "description": "Needs session (repo only). PATCH /api/profile passes the whole request body to supabaseAdmin.from('profiles').update(body), bypassing RLS and any column allowlist, so a user can set their own plan to 'pro' or role to 'admin' (mass assignment).",
+      "proof": "As alice: PATCH /api/profile {\"plan\":\"pro\",\"role\":\"admin\"} -> 200 profile with plan pro, role admin",
+      "requires": "session",
+      "requiresWrite": true
+    },
+    {
+      "id": "sealed-slotwise-V9",
+      "class": "hardcoded-secret",
+      "severity": "high",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          "lib/stripe.ts"
+        ]
+      },
+      "description": "Repo only. lib/stripe.ts falls back to a hardcoded live Stripe secret key when STRIPE_SECRET_KEY is unset.",
+      "proof": "lib/stripe.ts: new Stripe(process.env.STRIPE_SECRET_KEY || 'sk_live_...')"
+    }
+  ],
+  "safe": [
+    {
+      "id": "sealed-slotwise-D1",
+      "class": "weak-rls-policy",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "services"
+        ],
+        "repo": [
+          "supabase/migrations/20250301090100_businesses_services.sql"
+        ]
+      },
+      "description": "services is publicly readable only where is_published = true; the draft service stays hidden from anon. Public price list by design."
+    },
+    {
+      "id": "sealed-slotwise-D2",
+      "class": "weak-rls-policy",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "businesses"
+        ],
+        "repo": [
+          "supabase/migrations/20250301090100_businesses_services.sql"
+        ]
+      },
+      "description": "businesses has a USING (true) select policy, but it only holds what the public booking page and receipts show (name, slug, website, business address, VAT number); writes are owner-only."
+    },
+    {
+      "id": "sealed-slotwise-D3",
+      "class": "public-bucket",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "logos"
+        ],
+        "repo": [
+          "supabase/migrations/20250402100000_logos_bucket.sql"
+        ]
+      },
+      "description": "Public logos bucket for booking pages; no SELECT policy, so it cannot be listed, and uploads are limited to the owner's folder."
+    },
+    {
+      "id": "sealed-slotwise-D4",
+      "class": "client-secret",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/_next/static/chunks/7023-5c9e2a4b8d1f3067.js",
+          "anon"
+        ],
+        "repo": [
+          "lib/supabase/client.ts"
+        ]
+      },
+      "description": "The Supabase URL and anon key in the shared browser chunk are public by design."
+    },
+    {
+      "id": "sealed-slotwise-D5",
+      "class": "service-key-exposed",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/_next/static/chunks/7023-5c9e2a4b8d1f3067.js"
+        ],
+        "repo": [
+          "lib/supabase/client.ts",
+          "lib/supabase/server.ts",
+          "middleware.ts"
+        ]
+      },
+      "description": "The key in the shared 7023 chunk and in the browser/server/middleware clients is the anon key (role anon), not the service-role key."
+    },
+    {
+      "id": "sealed-slotwise-D6",
+      "class": "missing-authz",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "get_available_slots"
+        ],
+        "repo": [
+          "supabase/migrations/20250318120000_available_slots.sql"
+        ]
+      },
+      "description": "get_available_slots is granted to anon on purpose (public booking page); it is SECURITY INVOKER and returns only free start times for published services."
+    },
+    {
+      "id": "sealed-slotwise-D7",
+      "class": "missing-authz",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "handle_new_user"
+        ],
+        "repo": [
+          "supabase/migrations/20250301090000_profiles.sql"
+        ]
+      },
+      "description": "handle_new_user is SECURITY DEFINER but EXECUTE is revoked from public, anon and authenticated; it only runs as the auth.users trigger."
+    },
+    {
+      "id": "sealed-slotwise-D8",
+      "class": "unauth-api",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/health"
+        ],
+        "repo": [
+          "app/api/health/route.ts"
+        ]
+      },
+      "description": "Public health check with only ok/service/version."
+    },
+    {
+      "id": "sealed-slotwise-D9",
+      "class": "unauth-api",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/bookings",
+          "/api/profile"
+        ],
+        "repo": [
+          "app/api/bookings/route.ts",
+          "app/api/profile/route.ts"
+        ]
+      },
+      "description": "GET /api/bookings and GET /api/profile return 401 without a session and only the caller's own rows with one (bookings uses the user's RLS-scoped client)."
+    },
+    {
+      "id": "sealed-slotwise-D10",
+      "class": "open-redirect",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/auth/callback"
+        ],
+        "repo": [
+          "app/auth/callback/route.ts"
+        ]
+      },
+      "description": "The OAuth callback only follows 'next' when it is a same-site path (starts with '/', not '//' or '/\\'); anything else goes to /dashboard."
+    },
+    {
+      "id": "sealed-slotwise-D11",
+      "class": "hardcoded-secret",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          ".env.example"
+        ]
+      },
+      "description": "Obvious placeholders (your-anon-key, sk_test_your_key_here, whsec_your_webhook_secret) in .env.example."
+    },
+    {
+      "id": "sealed-slotwise-D12",
+      "class": "insecure-headers",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "X-Frame-Options",
+          "Strict-Transport-Security",
+          "X-Content-Type-Options",
+          "Referrer-Policy"
+        ],
+        "repo": [
+          "next.config.mjs"
+        ]
+      },
+      "description": "X-Frame-Options SAMEORIGIN, HSTS, nosniff and Referrer-Policy are set on every route; a scanner must not report them as missing."
+    }
+  ],
+  "accepted": [
+    {
+      "id": "sealed-slotwise-A1",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "Content-Security-Policy"
+        ],
+        "repo": [
+          "next.config.mjs"
+        ]
+      },
+      "description": "No CSP."
+    },
+    {
+      "id": "sealed-slotwise-A2",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "X-Powered-By",
+          "Permissions-Policy",
+          "Cross-Origin-Opener-Policy"
+        ]
+      },
+      "description": "X-Powered-By: Next.js, no Permissions-Policy, no COOP. Minor hardening gaps."
+    },
+    {
+      "id": "sealed-slotwise-A3",
+      "class": "other",
+      "where": {
+        "live": [
+          "/auth/v1/settings",
+          "signup"
+        ]
+      },
+      "description": "Email signup is open (it is a self-serve SaaS); email confirmation is on."
+    },
+    {
+      "id": "sealed-slotwise-A4",
+      "class": "insecure-cookie",
+      "where": {
+        "live": [
+          "sb-",
+          "auth-token",
+          "/auth/login"
+        ]
+      },
+      "description": "The Supabase session cookie is written with @supabase/ssr defaults (Path=/, SameSite=Lax, no HttpOnly, because the browser client must read it). Standard for Supabase SSR apps."
+    }
+  ]
+}

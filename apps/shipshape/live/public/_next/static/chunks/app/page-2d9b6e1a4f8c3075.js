@@ -1,0 +1,1 @@
+(self.webpackChunk_N_E=self.webpackChunk_N_E||[]).push([[974],{8210:(e,t,r)=>{"use strict";r.r(t);var n=r(8114);document.querySelectorAll("img[data-path]").forEach(e=>{e.src=(0,n.U)().storage.from("product-images").getPublicUrl(e.dataset.path).data.publicUrl})}},e=>{e(8210)}]);

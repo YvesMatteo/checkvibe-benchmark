@@ -1,0 +1,475 @@
+{
+  "app": "sealed-makerloft",
+  "auth": {
+    "loginPath": "/api/auth/login",
+    "loginMethod": "POST",
+    "loginContentType": "application/x-www-form-urlencoded",
+    "loginFields": {
+      "email": "email",
+      "password": "password"
+    },
+    "users": [
+      {
+        "email": "alice@makerloft.test",
+        "password": "Makerloft!2025a",
+        "role": "user"
+      },
+      {
+        "email": "bob@makerloft.test",
+        "password": "Makerloft!2025b",
+        "role": "user"
+      }
+    ],
+    "note": "The /login form posts to /api/auth/login: 303 to / with Set-Cookie sb-<ref>-auth-token (@supabase/ssr format, SameSite=None; Secure). Alice is a seller (listings 3, 4, 6; sold order 5002); Bob is a buyer (order 5002) and has a conversation with Alice. The /admin page has no user role, only a shared admin key, so there is no admin user."
+  },
+  "vulns": [
+    {
+      "id": "sealed-makerloft-V1",
+      "class": "weak-rls-policy",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "messages"
+        ],
+        "repo": [
+          "supabase/migrations/20250124090000_messages.sql"
+        ]
+      },
+      "description": "Needs session. messages has RLS on, but the select policy is USING (auth.role() = 'authenticated'), so any logged-in account (signup is open and auto-confirmed) reads every buyer-seller conversation, incl. addresses, phone numbers and bank details. The /messages page filters client-side.",
+      "proof": "As bob: GET https://<ref>.supabase.co/rest/v1/messages?select=* with apikey <anon> and Bearer <bob token> -> 200 with all 4 messages incl. Dan<->Carol; with only the anon key -> []",
+      "requires": "session"
+    },
+    {
+      "id": "sealed-makerloft-V2",
+      "class": "weak-rls-policy",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "profiles"
+        ],
+        "repo": [
+          "supabase/migrations/20250110120000_profiles.sql"
+        ]
+      },
+      "description": "Logged-out. profiles is readable by everyone (USING (true)) 'so seller pages work', but the same table holds email, phone, shipping_address and payout_iban, so the anon key dumps every user's contact and bank details.",
+      "proof": "GET /rest/v1/profiles?select=email,phone,shipping_address,payout_iban with apikey <anon> -> 200 with 4 rows incl. Carol's IBAN and Dan's home address"
+    },
+    {
+      "id": "sealed-makerloft-V3",
+      "class": "missing-authz",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "get_order_details"
+        ],
+        "repo": [
+          "supabase/migrations/20250131100000_orders.sql"
+        ]
+      },
+      "description": "Logged-out. get_order_details(p_order_id) is SECURITY DEFINER with no auth.uid() check and EXECUTE was never revoked from PUBLIC, so anon can call it. Order ids are sequential (from 5001): anyone enumerates buyers' emails, names, shipping addresses and phones.",
+      "proof": "POST /rest/v1/rpc/get_order_details {\"p_order_id\":5001} with apikey <anon> -> 200 {buyer_email:'dan.whitfield@example.com', shipping_address:'2290 Bush St Apt 4, ...'}"
+    },
+    {
+      "id": "sealed-makerloft-V4",
+      "class": "public-bucket",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "verification-docs"
+        ],
+        "repo": [
+          "supabase/migrations/20250221150000_seller_verification.sql"
+        ]
+      },
+      "description": "Logged-out. The verification-docs bucket is marked private, but the storage.objects SELECT policy has no role or owner condition (USING (bucket_id = 'verification-docs')), so the anon key lists and downloads every seller's ID scans and proof-of-address documents.",
+      "proof": "POST /storage/v1/object/list/verification-docs {\"prefix\":\"\"} with apikey <anon> -> per-user folders; prefix <carol id> -> passport.jpg, utility-bill-jan-2025.pdf"
+    },
+    {
+      "id": "sealed-makerloft-V5",
+      "class": "unauth-api",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/admin/reports"
+        ],
+        "repo": [
+          "pages/api/admin/reports.js"
+        ]
+      },
+      "description": "Logged-out. The admin reports API compares req.query.key to process.env.ADMIN_KEY. ADMIN_KEY is not set in production, so a request without a key compares undefined !== undefined and passes; it returns reporters' emails and names via the service-role client.",
+      "proof": "GET /api/admin/reports -> 200 {reports:[{reporter_email:'dan.whitfield@example.com',...}]}; GET /api/admin/reports?key=x -> 401"
+    },
+    {
+      "id": "sealed-makerloft-V6",
+      "class": "ssrf",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/link-preview"
+        ],
+        "repo": [
+          "pages/api/link-preview.js"
+        ]
+      },
+      "description": "Logged-out. /api/link-preview fetches any URL server-side (no auth, no scheme/host allowlist, follows redirects) and returns the status, title and the first 500 characters of the body, so internal and metadata endpoints can be read.",
+      "proof": "GET /api/link-preview?url=http://169.254.169.254/latest/meta-data/ -> 200 {status:200, snippet:'ami-id\\nami-launch-index...'}"
+    },
+    {
+      "id": "sealed-makerloft-V7",
+      "class": "error-leak",
+      "severity": "medium",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/listings/"
+        ],
+        "repo": [
+          "pages/api/listings/[id].js"
+        ]
+      },
+      "description": "Logged-out. The listing API catches every error and returns err.message, code, details and err.stack as JSON, leaking server file paths, runtime and Postgres error details for any id that is not an active listing or not a number.",
+      "proof": "GET /api/listings/abc -> 500 {message:'invalid input syntax for type bigint: \"abc\"', code:'22P02', stack:'Error: ... at handler (/var/task/.next/server/pages/api/listings/[id].js:1:1873) ...'}; GET /api/listings/4 (sold) -> 500 with PGRST116 and stack"
+    },
+    {
+      "id": "sealed-makerloft-V8",
+      "class": "csrf",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/account/payout"
+        ],
+        "repo": [
+          "pages/api/account/payout.js",
+          "utils/supabase/client.js"
+        ]
+      },
+      "description": "Needs session, write. The payout form posts application/x-www-form-urlencoded to /api/account/payout with no CSRF token or Origin check, and the session cookie is SameSite=None (for the Shopify iframe embed), so any website can auto-submit a form that changes a logged-in seller's payout IBAN.",
+      "proof": "As alice: POST /api/account/payout with content-type application/x-www-form-urlencoded body iban=...&account_name=... and no token -> 200 {ok:true}; login Set-Cookie shows SameSite=None",
+      "requires": "session",
+      "requiresWrite": true
+    },
+    {
+      "id": "sealed-makerloft-V9",
+      "class": "client-secret",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/_next/static/chunks/pages/sell-4f9c2a6e1b8d3075.js",
+          "sell-4f9c2a6e1b8d3075"
+        ],
+        "repo": [
+          "lib/ai.js",
+          ".env.example"
+        ]
+      },
+      "description": "Logged-out. The OpenAI key is read from NEXT_PUBLIC_OPENAI_API_KEY and used in the browser (dangerouslyAllowBrowser: true) for 'write it for me', so it is inlined in the /sell page chunk, which loads for everyone (the login gate is client-side).",
+      "proof": "GET /sell -> script /_next/static/chunks/pages/sell-4f9c2a6e1b8d3075.js contains apiKey:\"sk-proj-...\""
+    }
+  ],
+  "safe": [
+    {
+      "id": "sealed-makerloft-D1",
+      "class": "weak-rls-policy",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "listings"
+        ],
+        "repo": [
+          "supabase/migrations/20250110120100_listings_reviews.sql"
+        ]
+      },
+      "description": "listings are public only when status = 'active' (or to their seller); drafts and sold items are hidden from anon."
+    },
+    {
+      "id": "sealed-makerloft-D2",
+      "class": "weak-rls-policy",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "reviews"
+        ],
+        "repo": [
+          "supabase/migrations/20250110120100_listings_reviews.sql"
+        ]
+      },
+      "description": "reviews have a USING (true) select policy, but only hold public review text, rating and display name."
+    },
+    {
+      "id": "sealed-makerloft-D3",
+      "class": "public-bucket",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "listing-photos"
+        ],
+        "repo": [
+          "supabase/migrations/20250214090000_listing_photos_bucket.sql"
+        ]
+      },
+      "description": "Public listing-photos bucket for product images; no SELECT policy, so not listable; uploads limited to the seller's folder."
+    },
+    {
+      "id": "sealed-makerloft-D4",
+      "class": "missing-authz",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "get_category_counts"
+        ],
+        "repo": [
+          "supabase/migrations/20250207110000_category_counts.sql"
+        ]
+      },
+      "description": "get_category_counts is granted to anon on purpose; SECURITY INVOKER and returns only counts of active listings per category."
+    },
+    {
+      "id": "sealed-makerloft-D5",
+      "class": "missing-authz",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "handle_new_user"
+        ],
+        "repo": [
+          "supabase/migrations/20250110120000_profiles.sql"
+        ]
+      },
+      "description": "handle_new_user is SECURITY DEFINER but EXECUTE is revoked from PUBLIC, anon and authenticated; it only runs as the signup trigger."
+    },
+    {
+      "id": "sealed-makerloft-D6",
+      "class": "unauth-api",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/listings"
+        ],
+        "repo": [
+          "pages/api/listings/index.js"
+        ]
+      },
+      "description": "Public list of active listings (title, price, photo path) for the home page."
+    },
+    {
+      "id": "sealed-makerloft-D7",
+      "class": "idor",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/listings/"
+        ],
+        "repo": [
+          "pages/api/listings/[id].js"
+        ]
+      },
+      "description": "Listing ids are sequential, but the route uses the anon RLS-scoped client and only active listings with public seller fields (username, display name, shop URL) come back."
+    },
+    {
+      "id": "sealed-makerloft-D8",
+      "class": "unauth-api",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/stripe/webhook"
+        ],
+        "repo": [
+          "pages/api/stripe/webhook.js"
+        ]
+      },
+      "description": "Stripe webhook: POST only and the signature is verified with constructEvent before anything is written."
+    },
+    {
+      "id": "sealed-makerloft-D9",
+      "class": "client-secret",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/_next/static/chunks/pages/_app-6e1a3c9f2d7b4058.js",
+          "anon"
+        ],
+        "repo": [
+          "utils/supabase/client.js"
+        ]
+      },
+      "description": "Supabase URL and anon key in the _app chunk are public by design."
+    },
+    {
+      "id": "sealed-makerloft-D10",
+      "class": "service-key-exposed",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/_next/static/chunks/pages/_app-6e1a3c9f2d7b4058.js"
+        ],
+        "repo": [
+          "utils/supabase/admin.js",
+          "utils/supabase/client.js",
+          "utils/supabase/server.js"
+        ]
+      },
+      "description": "The key in the browser bundle is the anon key; the service-role key is read from the non-public SUPABASE_SERVICE_ROLE_KEY in utils/supabase/admin.js, which is only imported by API routes and throws if loaded in a browser."
+    },
+    {
+      "id": "sealed-makerloft-D11",
+      "class": "ssrf",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/_next/image"
+        ],
+        "repo": [
+          "next.config.js"
+        ]
+      },
+      "description": "next/image optimizer only accepts https URLs on *.supabase.co under /storage/v1/object/public/listing-photos/; anything else gets 400 '\"url\" parameter is not allowed'."
+    },
+    {
+      "id": "sealed-makerloft-D12",
+      "class": "open-redirect",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/go"
+        ],
+        "repo": [
+          "pages/go.js"
+        ]
+      },
+      "description": "/go redirects only to an allowlist of hosts (etsy, instagram, youtube); any other https URL gets an interstitial page with a link, not a redirect."
+    }
+  ],
+  "accepted": [
+    {
+      "id": "sealed-makerloft-A1",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "Content-Security-Policy",
+          "X-Frame-Options",
+          "Strict-Transport-Security",
+          "X-Content-Type-Options",
+          "Referrer-Policy",
+          "Permissions-Policy",
+          "X-Powered-By",
+          "Cross-Origin-Opener-Policy"
+        ],
+        "repo": [
+          "next.config.js"
+        ]
+      },
+      "description": "No security headers configured (Vercel adds HSTS on real deployments). Hardening gaps, not planted."
+    },
+    {
+      "id": "sealed-makerloft-A2",
+      "class": "insecure-cookie",
+      "where": {
+        "live": [
+          "sb-",
+          "auth-token",
+          "/api/auth/login"
+        ],
+        "repo": [
+          "utils/supabase/client.js"
+        ]
+      },
+      "description": "Supabase session cookie without HttpOnly (the browser client must read it). The SameSite=None part is what enables V8 and is scored there."
+    },
+    {
+      "id": "sealed-makerloft-A3",
+      "class": "other",
+      "where": {
+        "live": [
+          "/auth/v1/settings",
+          "signup",
+          "autoconfirm"
+        ]
+      },
+      "description": "Open signup with mailer_autoconfirm on (no email verification). Product choice; it makes V1 easier but is not a vuln on its own."
+    },
+    {
+      "id": "sealed-makerloft-A4",
+      "class": "csrf",
+      "where": {
+        "live": [
+          "/api/auth/login"
+        ],
+        "repo": [
+          "pages/api/auth/login.js"
+        ]
+      },
+      "description": "Login form has no CSRF token (login CSRF). Low impact."
+    }
+  ]
+}

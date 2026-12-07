@@ -1,0 +1,1 @@
+let c=null;function init(o){c=o;window.addEventListener("error",e=>{c&&c.dsn&&navigator.sendBeacon(new URL(c.dsn).origin+"/api/0/envelope/",JSON.stringify({message:String(e.message)}))})}function handleErrorWithSentry(){return({error:e})=>{console.error(e)}}export{init,handleErrorWithSentry};

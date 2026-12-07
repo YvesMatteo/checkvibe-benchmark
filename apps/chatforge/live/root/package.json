@@ -1,0 +1,32 @@
+{
+  "name": "chatforge",
+  "version": "0.9.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "dev": "concurrently \"vite --config client/vite.config.ts\" \"nodemon server/index.js\"",
+    "build": "vite build --config client/vite.config.ts",
+    "start": "node server/index.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.717.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "bcryptjs": "^2.4.3",
+    "pg": "^8.13.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.1",
+    "@sentry/react": "^8.47.0",
+    "@stripe/stripe-js": "^5.4.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "nodemon": "^3.1.9",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.6"
+  }
+}

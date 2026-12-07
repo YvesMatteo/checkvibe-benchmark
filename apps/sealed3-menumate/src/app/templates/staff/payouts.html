@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Payouts</h1>
+<table>
+  {% for p in payouts %}<tr><td>{{ p.period }}</td><td>{{ p.restaurant.name }}</td><td>{{ p.restaurant.iban }}</td><td>{{ "%.2f"|format(p.amount_cents / 100) }} €</td><td>{{ p.status }}</td></tr>{% endfor %}
+</table>
+{% endblock %}

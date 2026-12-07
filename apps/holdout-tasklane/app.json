@@ -1,0 +1,1 @@
+{ "name": "holdout-tasklane", "stack": "SvelteKit 2 (adapter-node, +server.ts endpoints, form actions) + raw pg + jsonwebtoken", "description": "Kanban boards for small teams: workspaces, tasks, public roadmaps, link previews, an integration API.", "supabase": false }

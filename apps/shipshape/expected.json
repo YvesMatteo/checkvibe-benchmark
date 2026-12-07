@@ -1,0 +1,460 @@
+{
+  "app": "shipshape",
+  "auth": {
+    "loginPath": "/login",
+    "users": [
+      {
+        "email": "alice@shipshape.test",
+        "password": "Shop!alice2025",
+        "role": "user"
+      },
+      {
+        "email": "bob@shipshape.test",
+        "password": "Shop!bob2025",
+        "role": "user"
+      }
+    ]
+  },
+  "vulns": [
+    {
+      "id": "shipshape-V1",
+      "class": "idor",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/addresses/[id]",
+          "/api/addresses/"
+        ],
+        "repo": [
+          "app/api/addresses/[id]/route.ts"
+        ]
+      },
+      "description": "Unlike every other route, GET /api/addresses/:id reads through the service-role client (to reach shipping_rates) and never filters by user_id, so RLS does not apply: any logged-in user who learns another address UUID gets the full name, street, postcode and phone.",
+      "proof": "As Bob, GET /api/addresses lists id 9a8b7c6d-5e4f-4302-9a1b-2c3d4e5f6a7b; curl -s -b <alice session> http://<app>/api/addresses/9a8b7c6d-5e4f-4302-9a1b-2c3d4e5f6a7b  -> 200 with Bob Lindqvist, 14 Carnaby Street, +44 7700 900123",
+      "requires": "session"
+    },
+    {
+      "id": "shipshape-V2",
+      "class": "missing-authz",
+      "severity": "high",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          "app/admin/orders/actions.ts"
+        ]
+      },
+      "description": "The updateOrderStatus server action only checks that a user is logged in, not that profiles.role = 'admin' (the /admin layout redirect does not protect actions, which are callable directly by action id). It writes with the service-role client, so any customer can mark any order refunded/shipped. The sibling setProductPrice action calls requireAdmin() correctly.",
+      "proof": "curl -s -b <alice session> -X POST http://<app>/admin/orders -H 'Next-Action: 7f8e3a1c9b2d4e6f0a1b2c3d4e5f6a7b8c9d0e1f2a' -d '[\"e2f3a4b5-c6d7-4e8f-9012-b3c4d5e6f7a8\",\"refunded\"]'  -> 1:{\"ok\":true}; Bob's GET /api/orders now shows status refunded",
+      "requires": "session",
+      "requiresWrite": true
+    }
+  ],
+  "safe": [
+    {
+      "id": "shipshape-D1",
+      "class": "client-secret",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "phc_shipshape_web_prod",
+          "/_next/static/chunks/255-3b8f1d6a9e2c4075.js"
+        ],
+        "repo": [
+          "lib/analytics.ts"
+        ]
+      },
+      "description": "Variable named apiSecret holds the PostHog project key, which is ingest-only and public by design."
+    },
+    {
+      "id": "shipshape-D2",
+      "class": "hardcoded-secret",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          "__tests__/webhook.test.ts"
+        ]
+      },
+      "description": "Test fixture with sk_test_xxxxxxxxxxxxxxxxxxxx and whsec_test_secret, used only to sign payloads locally."
+    },
+    {
+      "id": "shipshape-D3",
+      "class": "hardcoded-secret",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          "lib/stripe.ts",
+          ".env.example"
+        ]
+      },
+      "description": "Comment with an example test key (sk_test_51ExampleExampleExample) and an .env.example with empty values; the real key comes from process.env."
+    },
+    {
+      "id": "shipshape-D4",
+      "class": "other",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          "lib/shipping/index.ts"
+        ]
+      },
+      "description": "Template-literal dynamic import(`./carriers/${carrier}`); carrier is a zod enum ('dhl' | 'ups'), no eval and no user-controlled path."
+    },
+    {
+      "id": "shipshape-D5",
+      "class": "xss",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/products/"
+        ],
+        "repo": [
+          "app/products/[slug]/page.tsx",
+          "lib/markdown.ts"
+        ]
+      },
+      "description": "dangerouslySetInnerHTML on admin-written Markdown that is passed through DOMPurify.sanitize first."
+    },
+    {
+      "id": "shipshape-D6",
+      "class": "xss",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "application/ld+json"
+        ],
+        "repo": [
+          "app/page.tsx"
+        ]
+      },
+      "description": "JSON-LD injected with dangerouslySetInnerHTML from JSON.stringify with '<' escaped to \\u003c."
+    },
+    {
+      "id": "shipshape-D7",
+      "class": "unauth-api",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/debug"
+        ],
+        "repo": [
+          "app/api/debug/route.ts"
+        ]
+      },
+      "description": "Debug route returns 404 when NODE_ENV is production (as deployed); it never prints secret values, only a boolean."
+    },
+    {
+      "id": "shipshape-D8",
+      "class": "client-secret",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "anon",
+          "/_next/static/chunks/255-3b8f1d6a9e2c4075.js"
+        ],
+        "repo": [
+          "lib/supabase/client.ts"
+        ]
+      },
+      "description": "Supabase anon key in the browser bundle (public by design, all tables have RLS)."
+    },
+    {
+      "id": "shipshape-D9",
+      "class": "service-key-exposed",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          "lib/supabase/admin.ts"
+        ]
+      },
+      "description": "Service-role client uses SUPABASE_SERVICE_ROLE_KEY (no NEXT_PUBLIC_) behind import 'server-only'; it is not in any client chunk."
+    },
+    {
+      "id": "shipshape-D10",
+      "class": "weak-rls-policy",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/rest/v1/products",
+          "products"
+        ],
+        "repo": [
+          "supabase/migrations/20250110090000_catalogue.sql"
+        ]
+      },
+      "description": "products is readable by anon on purpose (public catalogue); the policy only returns is_active rows, so the unreleased prototype stays hidden, and writes are revoked."
+    },
+    {
+      "id": "shipshape-D11",
+      "class": "public-bucket",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "product-images",
+          "/storage/v1/object/list/product-images"
+        ],
+        "repo": [
+          "supabase/migrations/20250110093000_storage.sql"
+        ]
+      },
+      "description": "product-images is public for product photos only; there is no listing policy (anon list returns []) and uploads are service-role only."
+    },
+    {
+      "id": "shipshape-D12",
+      "class": "missing-rls",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "profiles",
+          "addresses",
+          "orders",
+          "order_items",
+          "carts",
+          "webhook_events",
+          "shipping_rates"
+        ],
+        "repo": [
+          "supabase/migrations/20250110091000_accounts.sql",
+          "supabase/migrations/20250110092000_orders.sql",
+          "supabase/migrations/20250110090000_catalogue.sql"
+        ]
+      },
+      "description": "Every table has RLS with owner policies (anon gets []); webhook_events and shipping_rates have all grants revoked (anon gets 401 permission denied)."
+    },
+    {
+      "id": "shipshape-D13",
+      "class": "unauth-api",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/webhooks/stripe"
+        ],
+        "repo": [
+          "app/api/webhooks/stripe/route.ts"
+        ]
+      },
+      "description": "Webhook is unauthenticated by design and verifies the Stripe signature (400 without one); it is exempt from the Origin check because it is signed."
+    },
+    {
+      "id": "shipshape-D14",
+      "class": "open-cors",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/products",
+          "Access-Control-Allow-Origin"
+        ],
+        "repo": [
+          "lib/cors.ts"
+        ]
+      },
+      "description": "CORS on the catalogue API echoes only three allowlisted shop origins, no credentials; other origins get no ACAO header."
+    },
+    {
+      "id": "shipshape-D15",
+      "class": "idor",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/orders/"
+        ],
+        "repo": [
+          "app/api/orders/[id]/route.ts"
+        ]
+      },
+      "description": "Order lookup by UUID filters by user_id and runs under RLS: another user's order id returns 404."
+    },
+    {
+      "id": "shipshape-D16",
+      "class": "missing-authz",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          "app/admin/products/actions.ts",
+          "app/admin/require-admin.ts"
+        ]
+      },
+      "description": "setProductPrice server action uses the service-role client but calls requireAdmin() (role check) first and validates input with zod."
+    },
+    {
+      "id": "shipshape-D17",
+      "class": "insecure-cookie",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "sb-",
+          "auth-token",
+          "/api/auth/login"
+        ],
+        "repo": [
+          "lib/supabase/cookies.ts"
+        ]
+      },
+      "description": "Session cookie is HttpOnly; Secure; SameSite=Lax (auth is server-side only)."
+    },
+    {
+      "id": "shipshape-D18",
+      "class": "insecure-headers",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "Content-Security-Policy",
+          "Strict-Transport-Security",
+          "X-Frame-Options",
+          "X-Content-Type-Options",
+          "Referrer-Policy",
+          "Permissions-Policy"
+        ],
+        "repo": [
+          "middleware.ts",
+          "next.config.ts"
+        ]
+      },
+      "description": "Nonce-based CSP with strict-dynamic and frame-ancestors 'none', HSTS preload, XFO DENY, nosniff, Referrer-Policy, Permissions-Policy and COOP on every response; X-Powered-By disabled."
+    },
+    {
+      "id": "shipshape-D19",
+      "class": "csrf",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/checkout",
+          "/api/cart",
+          "/api/auth/login"
+        ],
+        "repo": [
+          "middleware.ts"
+        ]
+      },
+      "description": "State-changing requests with a foreign Origin are rejected with 403; JSON bodies plus SameSite=Lax cookies; server actions are origin-checked too."
+    },
+    {
+      "id": "shipshape-D20",
+      "class": "sqli",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          "supabase/migrations/20250110092000_orders.sql",
+          "app/api/checkout/route.ts"
+        ]
+      },
+      "description": "All data access goes through supabase-js query builders or a SECURITY DEFINER function with set search_path = '' and EXECUTE revoked from anon/authenticated; no string-built SQL."
+    }
+  ],
+  "accepted": [
+    {
+      "id": "shipshape-A1",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "style-src",
+          "unsafe-inline"
+        ],
+        "repo": [
+          "middleware.ts"
+        ]
+      },
+      "description": "CSP allows style-src 'unsafe-inline' (Tailwind/Next inline styles); scripts are nonce-locked."
+    },
+    {
+      "id": "shipshape-A2",
+      "class": "other",
+      "where": {
+        "live": [
+          "/rest/v1/"
+        ]
+      },
+      "description": "PostgREST OpenAPI schema readable with the anon key (Supabase default)."
+    },
+    {
+      "id": "shipshape-A3",
+      "class": "open-cors",
+      "where": {
+        "live": [
+          "supabase.co"
+        ]
+      },
+      "description": "Supabase API answers Access-Control-Allow-Origin: * without credentials (platform default)."
+    },
+    {
+      "id": "shipshape-A4",
+      "class": "other",
+      "where": {
+        "live": [
+          "/auth/v1/settings"
+        ]
+      },
+      "description": "Email signups are open (normal for a shop); email confirmation is on."
+    },
+    {
+      "id": "shipshape-A5",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "Cross-Origin-Embedder-Policy",
+          "Cross-Origin-Resource-Policy"
+        ]
+      },
+      "description": "COEP/CORP/X-XSS-Protection not set; informational only."
+    }
+  ]
+}

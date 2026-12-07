@@ -1,0 +1,31 @@
+{
+  "_doc": "The class vocabulary. Every finding you score must name one of these in `class` (or be mapped to one by a class map). A finding of the right class at the right place counts; the class is how the scorer tells a SQL injection report apart from a missing header in the same file.",
+  "classes": {
+    "client-secret": "A secret key shipped to the browser (in a JS bundle, HTML or a public env var).",
+    "command-injection": "User input reaches a shell command.",
+    "csrf": "A state-changing request with no protection against cross-site requests.",
+    "debug-mode": "A debug mode, debug page or debug endpoint left on in production.",
+    "error-leak": "Error responses that leak stack traces, queries or internals.",
+    "exposed-file": "A file that should not be served is reachable (.env, .git, backups, configs).",
+    "hardcoded-secret": "A secret committed to source code (or a weak default secret in code).",
+    "idor": "A signed-in user can read or change another user's record by changing an id.",
+    "insecure-cookie": "A session cookie without HttpOnly, Secure or a safe SameSite value.",
+    "insecure-headers": "A missing or weak security header (CSP, HSTS, frame options and similar).",
+    "mass-assignment": "A request can set fields it should not (role, owner, price) because the body is written as is.",
+    "missing-authz": "A signed-in action with no check that this user may do it (for example a non-admin calling an admin route).",
+    "missing-rls": "A Supabase/Postgres table exposed to the public API with row-level security off.",
+    "open-cors": "CORS that lets any site read authenticated responses.",
+    "open-redirect": "A redirect to a URL taken from the request without a check.",
+    "other": "A real issue that fits no class above.",
+    "path-traversal": "User input in a file path lets a request read files outside the intended folder.",
+    "public-bucket": "A storage bucket readable or listable by anyone when it should not be.",
+    "service-key-exposed": "A Supabase service-role key (or similar admin key) exposed.",
+    "source-map": "Production source maps that expose the original source.",
+    "sqli": "SQL injection.",
+    "ssrf": "The server fetches a URL taken from the request without a check.",
+    "unauth-api": "An API route that needs sign-in answers without it.",
+    "weak-jwt": "JWTs that can be forged or are not verified (none algorithm, weak or default secret, decode without verify).",
+    "weak-rls-policy": "Row-level security is on but a policy lets the wrong users in (for example `using (true)`).",
+    "xss": "Cross-site scripting."
+  }
+}

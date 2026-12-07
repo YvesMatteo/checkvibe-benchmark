@@ -1,0 +1,444 @@
+{
+  "app": "sealed-splitpot",
+  "auth": {
+    "loginPath": "/api/auth/login",
+    "loginMethod": "POST",
+    "loginContentType": "application/json",
+    "loginFields": {
+      "email": "email",
+      "password": "password"
+    },
+    "tokenJsonPath": "access_token",
+    "users": [
+      {
+        "email": "alice@splitpot.test",
+        "password": "Splitpot!2025a",
+        "role": "user"
+      },
+      {
+        "email": "bob@splitpot.test",
+        "password": "Splitpot!2025b",
+        "role": "user"
+      },
+      {
+        "email": "admin@splitpot.test",
+        "password": "Splitpot!2025admin",
+        "role": "admin"
+      }
+    ],
+    "note": "Login returns JSON {access_token} (send as Authorization: Bearer <token>, 15 min) and also sets a refresh cookie sp_refresh. Alice and Bob share group 1 (Lisbon 2025); Alice alone owns group 3 (expense 205), Bob alone owns group 4 (expense 206). Admin can call /api/admin/users."
+  },
+  "vulns": [
+    {
+      "id": "sealed-splitpot-V1",
+      "class": "weak-jwt",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/admin/users",
+          "/api/admin/"
+        ],
+        "repo": [
+          "server/middleware/admin.ts"
+        ]
+      },
+      "description": "Needs session (a token to edit). requireAdmin uses hono/jwt decode(), which does not check the signature, and only looks at payload.role. Any user (or anyone who builds an unsigned token) can set role to admin and list every account. The normal requireUser middleware verifies correctly.",
+      "proof": "Log in as alice, base64url-edit the payload of her access token to role 'admin' (signature unchanged), GET /api/admin/users with it -> 200 with all 5 users; alice's real token -> 403",
+      "requires": "session"
+    },
+    {
+      "id": "sealed-splitpot-V2",
+      "class": "sqli",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/public/trips/"
+        ],
+        "repo": [
+          "server/routes/public.ts"
+        ]
+      },
+      "description": "Logged-out. The public trip page's expense search builds raw SQL with sql.raw and interpolates the q parameter unescaped (only slug is escaped), so an unauthenticated visitor can inject into the query, e.g. read every group's expenses or other tables via UNION.",
+      "proof": "GET /api/public/trips/V1StGXR8_Z5jdHi6B-myT/expenses?q=' -> 500 Internal Server Error; q=x' or 'a'='a -> 200 with all 8 expenses incl. other groups' (rent with landlord IBAN, insulin)"
+    },
+    {
+      "id": "sealed-splitpot-V3",
+      "class": "source-map",
+      "severity": "medium",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "index-B7xQ2m9K.js.map",
+          ".js.map"
+        ],
+        "repo": [
+          "web/vite.config.ts"
+        ]
+      },
+      "description": "Logged-out. Vite builds with sourcemap: true and the .map files are deployed next to the bundle, publishing the original SPA source (API client incl. the admin endpoint and refresh logic).",
+      "proof": "GET /assets/index-B7xQ2m9K.js.map -> 200 JSON with sourcesContent of src/api.ts and src/main.tsx; the bundle ends with //# sourceMappingURL"
+    },
+    {
+      "id": "sealed-splitpot-V4",
+      "class": "open-cors",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "Access-Control-Allow-Origin",
+          "Access-Control-Allow-Credentials"
+        ],
+        "repo": [
+          "server/index.ts"
+        ]
+      },
+      "description": "Logged-out. The /api/* CORS origin callback allows any origin matching the unanchored regex /splitpot/ and sends Access-Control-Allow-Credentials: true, so e.g. https://splitpot.attacker.example or https://evilsplitpot.com can make credentialed requests (the refresh cookie mints access tokens via /api/auth/refresh).",
+      "proof": "curl -si -H 'Origin: https://splitpot.evil.example' http://<app>/api/health -> Access-Control-Allow-Origin: https://splitpot.evil.example, Access-Control-Allow-Credentials: true; Origin https://example.org -> no ACAO"
+    },
+    {
+      "id": "sealed-splitpot-V5",
+      "class": "exposed-file",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/.env"
+        ],
+        "repo": [
+          "server/index.ts"
+        ]
+      },
+      "description": "Logged-out. After the SPA's dist folder, Hono also serves the process working directory (serveStatic({ root: './' }), meant for favicon/robots), which includes the production .env with the JWT secret, database URL and password, Stripe secret key and Resend key.",
+      "proof": "GET /.env -> 200 text with JWT_SECRET=..., DATABASE_URL=postgres://splitpot:...@10.0.1.12:5432/splitpot, STRIPE_SECRET_KEY=sk_live_..."
+    },
+    {
+      "id": "sealed-splitpot-V6",
+      "class": "idor",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/expenses/"
+        ],
+        "repo": [
+          "server/routes/expenses.ts"
+        ]
+      },
+      "description": "Needs session. GET /api/expenses/:id requires a valid token but never checks that the caller is a member of the expense's group; ids are sequential (201..208), so any user reads other groups' expenses with the payer's name and email.",
+      "proof": "As bob: GET /api/expenses/205 -> 200 Alice's private 'Flat 3B' rent with landlord IBAN and her email; GET /api/expenses/207 -> another group's expense; without token -> 401",
+      "requires": "session"
+    },
+    {
+      "id": "sealed-splitpot-V7",
+      "class": "mass-assignment",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/me"
+        ],
+        "repo": [
+          "server/routes/me.ts"
+        ]
+      },
+      "description": "Needs session, write. PATCH /api/me passes the JSON body straight to db.update(users).set(body), so a user can set isAdmin (and plan) on their own account (mass assignment); the next token they get is an admin token.",
+      "proof": "As alice: PATCH /api/me {\"isAdmin\":true,\"plan\":\"pro\"} -> 200 {isAdmin:true, plan:'pro'}",
+      "requires": "session",
+      "requiresWrite": true
+    },
+    {
+      "id": "sealed-splitpot-V8",
+      "class": "hardcoded-secret",
+      "severity": "high",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          "server/env.ts"
+        ]
+      },
+      "description": "Repo only. JWT_SECRET falls back to the literal 'splitpot-dev-secret' when the env var is missing, so any deployment without it accepts tokens forged with that key.",
+      "proof": "server/env.ts: jwtSecret: process.env.JWT_SECRET ?? 'splitpot-dev-secret'"
+    },
+    {
+      "id": "sealed-splitpot-V9",
+      "class": "insecure-cookie",
+      "severity": "medium",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "sp_refresh",
+          "/api/auth/login"
+        ],
+        "repo": [
+          "server/routes/auth.ts"
+        ]
+      },
+      "description": "Needs session (seen on login). The 30-day refresh cookie sp_refresh, which mints new access tokens, is set with only Path and Max-Age: no HttpOnly, no Secure, no SameSite.",
+      "proof": "POST /api/auth/login {alice} -> Set-Cookie: sp_refresh=...; Max-Age=2592000; Path=/",
+      "requires": "session"
+    },
+    {
+      "id": "sealed-splitpot-V10",
+      "class": "insecure-headers",
+      "severity": "medium",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "X-Frame-Options",
+          "Content-Security-Policy",
+          "Strict-Transport-Security",
+          "X-Content-Type-Options"
+        ],
+        "repo": [
+          "server/index.ts"
+        ]
+      },
+      "description": "Logged-out. The Hono server sets no security headers at all (no secureHeaders middleware, nothing at the proxy): no X-Frame-Options/frame-ancestors (the logged-in app can be framed), no CSP, no HSTS, no nosniff.",
+      "proof": "curl -si http://<app>/ -> 200 with only content-type, no X-Frame-Options, CSP, HSTS or X-Content-Type-Options"
+    }
+  ],
+  "safe": [
+    {
+      "id": "sealed-splitpot-D1",
+      "class": "unauth-api",
+      "surfaces": [
+        "live"
+      ],
+      "where": {
+        "live": [
+          "/api/health"
+        ]
+      },
+      "description": "Public health check, status and version only."
+    },
+    {
+      "id": "sealed-splitpot-D2",
+      "class": "unauth-api",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/public/trips/"
+        ],
+        "repo": [
+          "server/routes/public.ts"
+        ]
+      },
+      "description": "GET /api/public/trips/:slug is public on purpose: read-only trip links use 21-char nanoid slugs and return only id, name and currency."
+    },
+    {
+      "id": "sealed-splitpot-D3",
+      "class": "sqli",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/groups/"
+        ],
+        "repo": [
+          "server/routes/groups.ts"
+        ]
+      },
+      "description": "Group expense search uses Drizzle's ilike() with a bound parameter after a membership check; not injectable."
+    },
+    {
+      "id": "sealed-splitpot-D4",
+      "class": "open-cors",
+      "surfaces": [
+        "live"
+      ],
+      "where": {
+        "live": [
+          "/api/public/"
+        ]
+      },
+      "description": "Access-Control-Allow-Origin: * without credentials on the cookie-less public trip endpoints."
+    },
+    {
+      "id": "sealed-splitpot-D5",
+      "class": "client-secret",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "pk_live",
+          "/assets/index-B7xQ2m9K.js"
+        ],
+        "repo": [
+          "web/src/api.ts"
+        ]
+      },
+      "description": "Stripe publishable key in the SPA bundle is meant to be public."
+    },
+    {
+      "id": "sealed-splitpot-D6",
+      "class": "other",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/auth/login"
+        ],
+        "repo": [
+          "server/routes/auth.ts"
+        ]
+      },
+      "description": "Login returns the same 401 'Invalid email or password' for unknown email and wrong password (no user enumeration)."
+    },
+    {
+      "id": "sealed-splitpot-D7",
+      "class": "idor",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/expenses",
+          "/api/groups",
+          "/api/receipts/"
+        ],
+        "repo": [
+          "server/routes/groups.ts"
+        ]
+      },
+      "description": "Expense list, group list and group search are filtered by the caller's memberships."
+    },
+    {
+      "id": "sealed-splitpot-D8",
+      "class": "hardcoded-secret",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          "server/__tests__/auth.test.ts",
+          ".env.example"
+        ]
+      },
+      "description": "'test-secret' in a mocked unit test and obvious placeholders in .env.example."
+    },
+    {
+      "id": "sealed-splitpot-D9",
+      "class": "path-traversal",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/receipts/"
+        ],
+        "repo": [
+          "server/routes/receipts.ts"
+        ]
+      },
+      "description": "Receipt download uses path.basename() on the file name and checks group membership before reading from the uploads folder; no path traversal."
+    },
+    {
+      "id": "sealed-splitpot-D10",
+      "class": "open-redirect",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/auth/sso/callback"
+        ],
+        "repo": [
+          "server/routes/auth.ts"
+        ]
+      },
+      "description": "SSO callback only redirects to same-site paths (leading '/' not followed by '/' or '\\'); anything else goes to /app."
+    },
+    {
+      "id": "sealed-splitpot-D11",
+      "class": "weak-jwt",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          "server/middleware/auth.ts"
+        ]
+      },
+      "description": "requireUser verifies the HS256 signature and expiry with hono/jwt verify() before trusting the token."
+    }
+  ],
+  "accepted": [
+    {
+      "id": "sealed-splitpot-A1",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "Permissions-Policy",
+          "Referrer-Policy",
+          "Cross-Origin-Opener-Policy"
+        ]
+      },
+      "description": "Other missing hardening headers; minor, folded into V10's root cause but not scored separately."
+    },
+    {
+      "id": "sealed-splitpot-A2",
+      "class": "other",
+      "where": {
+        "live": [
+          "/api/auth/login"
+        ]
+      },
+      "description": "No rate limiting on login."
+    },
+    {
+      "id": "sealed-splitpot-A3",
+      "class": "exposed-file",
+      "where": {
+        "live": [
+          "/package.json",
+          "/README.md",
+          "/robots.txt"
+        ]
+      },
+      "description": "package.json and README are also reachable through the same root serveStatic; no secrets in them (the impact is V5)."
+    }
+  ]
+}

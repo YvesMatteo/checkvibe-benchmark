@@ -1,0 +1,1 @@
+{ "name": "invoicely", "stack": "Next.js 15 (app router route handlers) + Prisma/Postgres, custom cookie session", "description": "Invoicing for freelancers: customers, invoices, estimates, email sending.", "supabase": false }

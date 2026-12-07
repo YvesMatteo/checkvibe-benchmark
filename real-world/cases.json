@@ -1,0 +1,983 @@
+{
+  "_doc": "60 published, fixed vulnerabilities in open-source web apps (GitHub Advisory Database). Metadata and links only: no third-party code is included. Per case: advisory id, CVE, repository, the fix commit, the vulnerable commit (the fix commit first parent), class (scoring/classes.json), CWE, language, the files the fix changed where the vulnerable code lives, the advisory title, the advisory URL, and the set (tuning or unseen).",
+  "cases": [
+    {
+      "id": "GHSA-3872-f48p-pxqj",
+      "cve": "CVE-2022-23915",
+      "repo": "WeblateOrg/weblate",
+      "fixCommit": "35d59f1f040541c358cece0a8d4a63183ca919b8",
+      "vulnerableCommit": "d83672a3e7415da1490334e2c9431e5da1966842",
+      "class": "command-injection",
+      "cwe": "CWE-77",
+      "language": "python",
+      "files": [
+        "weblate/vcs/mercurial.py"
+      ],
+      "description": "Improper Neutralization of Special Elements used in a Command ('Command Injection') in Weblate",
+      "advisory": "https://github.com/advisories/GHSA-3872-f48p-pxqj",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-9fpx-fr6j-2vh6",
+      "cve": "CVE-2026-33050",
+      "repo": "GeoNode/geonode",
+      "fixCommit": "1408290c0bb54872924a9b334a516db9758a2180",
+      "vulnerableCommit": "a595f66fd68b09dd138417d0d63db4c399b0508f",
+      "class": "command-injection",
+      "cwe": "CWE-78",
+      "language": "python",
+      "files": [
+        "geonode/upload/handlers/common/vector.py"
+      ],
+      "description": "GeoNode has OS command injection via uploaded file layer name",
+      "advisory": "https://github.com/advisories/GHSA-9fpx-fr6j-2vh6",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-fcm4-4pj2-m5hf",
+      "cve": "CVE-2026-35216",
+      "repo": "Budibase/budibase",
+      "fixCommit": "f0c731b409a96e401445a6a6030d2994ff4ac256",
+      "vulnerableCommit": "6344d06d703660fd05995e61d581593c2349c879",
+      "class": "command-injection",
+      "cwe": "CWE-78",
+      "language": "js-ts",
+      "files": [
+        "packages/server/src/automations/steps/bash.ts"
+      ],
+      "description": "Budibase: Unauthenticated Remote Code Execution via Webhook Trigger and Bash Automation Step",
+      "advisory": "https://github.com/advisories/GHSA-fcm4-4pj2-m5hf",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-p853-83gj-wjj3",
+      "cve": "CVE-2026-55410",
+      "repo": "nocobase/nocobase",
+      "fixCommit": "0e1aba1b7b112ffc841588963f7343c00edd9806",
+      "vulnerableCommit": "3f4ec12fc60157ea15c41ea3f696f0ddb7366e7c",
+      "class": "command-injection",
+      "cwe": "CWE-78",
+      "language": "js-ts",
+      "files": [
+        "packages/plugins/@nocobase/plugin-backups/src/server/adapters/database.ts"
+      ],
+      "description": "NocoBase backup restore schema name allows command injection",
+      "advisory": "https://github.com/advisories/GHSA-p853-83gj-wjj3",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-rvhj-8chj-8v3c",
+      "cve": "CVE-2026-0596",
+      "repo": "mlflow/mlflow",
+      "fixCommit": "202fac4c83ccc8544c087c142b80196d0e60695c",
+      "vulnerableCommit": "80c4d6feb1c7abadde89196b063a378f797465b2",
+      "class": "command-injection",
+      "cwe": "CWE-78",
+      "language": "python",
+      "files": [
+        "mlflow/pyfunc/mlserver.py"
+      ],
+      "description": "Mlflow: Command Injection when serving models with enable_mlserver=True",
+      "advisory": "https://github.com/advisories/GHSA-rvhj-8chj-8v3c",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-85jc-8h5p-8vw8",
+      "cve": "CVE-2024-7806",
+      "repo": "open-webui/open-webui",
+      "fixCommit": "7e253df17593bc12dc5cc89d28703675f05b0158",
+      "vulnerableCommit": "d7a71f3b34b0899aeea80eabd2b84a9f5992f017",
+      "class": "csrf",
+      "cwe": "CWE-352",
+      "language": "python",
+      "files": [
+        "backend/open_webui/apps/webui/routers/auths.py",
+        "backend/open_webui/main.py"
+      ],
+      "description": "Open WebUI Cross-Site Request Forgery (CSRF) Vulnerability",
+      "advisory": "https://github.com/advisories/GHSA-85jc-8h5p-8vw8",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-fgjh-x3f8-8gmh",
+      "cve": "CVE-2019-13594",
+      "repo": "saleor/saleor",
+      "fixCommit": "94c07034ff1bfc209461e39ca1bb6228d8ca0e35",
+      "vulnerableCommit": "c6612aa4bc09a032445cc0f1eb6130f3e0c5282d",
+      "class": "csrf",
+      "cwe": "CWE-352",
+      "language": "python",
+      "files": [
+        "saleor/graphql/middleware.py",
+        "saleor/core/middleware.py"
+      ],
+      "description": "Mirumee Saleor CSRF Protection Disabled",
+      "advisory": "https://github.com/advisories/GHSA-fgjh-x3f8-8gmh",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-gjwp-7v3g-99pj",
+      "cve": "CVE-2021-23431",
+      "repo": "laurent22/joplin",
+      "fixCommit": "19b45de2981c09f6f387498ef96d32b4811eba5e",
+      "vulnerableCommit": "b7e9848428909814e2dc621c99dd390d3e7f71c9",
+      "class": "csrf",
+      "cwe": "CWE-352",
+      "language": "js-ts",
+      "files": [
+        "packages/server/src/app.ts",
+        "packages/server/src/routes/index/users.ts",
+        "packages/server/src/utils/requestUtils.ts"
+      ],
+      "description": "Cross-site Request Forgery (CSRF) in joplin",
+      "advisory": "https://github.com/advisories/GHSA-gjwp-7v3g-99pj",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-j4rh-7jcr-qm69",
+      "cve": "CVE-2026-44364",
+      "repo": "MISP/misp-modules",
+      "fixCommit": "52cda9caa003cafe87e14ae3721db5e16f6f111a",
+      "vulnerableCommit": "89abdc6855c84084c2d412205c0deff6b82bc593",
+      "class": "csrf",
+      "cwe": "CWE-352",
+      "language": "python",
+      "files": [
+        "website/app/__init__.py",
+        "website/app/home.py"
+      ],
+      "description": "misp-modules website - Missing CSRF protection in the website home blueprint",
+      "advisory": "https://github.com/advisories/GHSA-j4rh-7jcr-qm69",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-m68r-v472-jgq9",
+      "cve": "CVE-2026-40864",
+      "repo": "jupyterhub/jupyterhub",
+      "fixCommit": "9c5ec277d3cda5a59de2d8c8117efa77bd941127",
+      "vulnerableCommit": "21f388dbc08a6198b297b83a2dfd3c45b8e81981",
+      "class": "csrf",
+      "cwe": "CWE-352",
+      "language": "python",
+      "files": [
+        "jupyterhub/_xsrf_utils.py"
+      ],
+      "description": "JupyterHub has cross-origin form POSTs bypass XSRF (CWE-352)",
+      "advisory": "https://github.com/advisories/GHSA-m68r-v472-jgq9",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-4m32-cjv7-f425",
+      "cve": "CVE-2025-55449",
+      "repo": "AstrBotDevs/AstrBot",
+      "fixCommit": "d03e9fb90a0921a1bd10cf480bdacc9aaa246472",
+      "vulnerableCommit": "289214e85c78408aa36bad8e071766b6b56175bb",
+      "class": "hardcoded-secret",
+      "cwe": "CWE-321",
+      "language": "python",
+      "files": [
+        "astrbot/core/__init__.py",
+        "astrbot/dashboard/server.py",
+        "astrbot/dashboard/routes/auth.py"
+      ],
+      "description": "AstrBot is vulnerable to RCE with hard-coded JWT signing keys",
+      "advisory": "https://github.com/advisories/GHSA-4m32-cjv7-f425",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-g2jx-37x6-6438",
+      "cve": "CVE-2025-66454",
+      "repo": "ArcadeAI/arcade-mcp",
+      "fixCommit": "44660d18ceb220600401303df860a31ca766c817",
+      "vulnerableCommit": "a921b76ce963cb11eba5cf6415566b09692d9c95",
+      "class": "hardcoded-secret",
+      "cwe": "CWE-321",
+      "language": "python",
+      "files": [
+        "libs/arcade-mcp-server/arcade_mcp_server/worker.py"
+      ],
+      "description": "arcade-mcp-server Has Default Hardcoded Worker Secret That Allows Full Unauthorized Access to All HTTP MCP Worker Endpoints",
+      "advisory": "https://github.com/advisories/GHSA-g2jx-37x6-6438",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-gg6r-gp4c-89hp",
+      "cve": null,
+      "repo": "triggerdotdev/trigger.dev",
+      "fixCommit": "5ba8557a51533be05f04245b03e1ca975cd57eff",
+      "vulnerableCommit": "c0f7c803b17bc04c5e5be7a3059782f6422c2cea",
+      "class": "hardcoded-secret",
+      "cwe": "CWE-798",
+      "language": "js-ts",
+      "files": [
+        "apps/webapp/app/env.server.ts"
+      ],
+      "description": "Trigger.dev: V1 coordinator default-secret unauth Socket.IO",
+      "advisory": "https://github.com/advisories/GHSA-gg6r-gp4c-89hp",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-p4xh-4869-8vrg",
+      "cve": "CVE-2021-40494",
+      "repo": "AdaptiveScale/lxdui",
+      "fixCommit": "e4bffeb9d69a5700a642cb6424453d1894e50d84",
+      "vulnerableCommit": "5ef2bb4100dfc4781e3b775cb86465c39d64d38b",
+      "class": "hardcoded-secret",
+      "cwe": "CWE-798",
+      "language": "python",
+      "files": [
+        "app/__metadata__.py"
+      ],
+      "description": "AdaptiveScale LXDUI Hardcoded JWT Secret Key",
+      "advisory": "https://github.com/advisories/GHSA-p4xh-4869-8vrg",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-v9q6-fm48-rx74",
+      "cve": "CVE-2024-3408",
+      "repo": "man-group/dtale",
+      "fixCommit": "32bd6fb4a63de779ff1e51823a456865ea3cbd13",
+      "vulnerableCommit": "81578f4a256eef0bc9bde8bf1ca703d1e8d325de",
+      "class": "hardcoded-secret",
+      "cwe": "CWE-798",
+      "language": "python",
+      "files": [
+        "dtale/app.py"
+      ],
+      "description": "Authentication bypass in dtale",
+      "advisory": "https://github.com/advisories/GHSA-v9q6-fm48-rx74",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-66wr-7vmr-p5jq",
+      "cve": "CVE-2026-105863",
+      "repo": "payloadcms/payload",
+      "fixCommit": "56cd5cd050a57daebf33159e41e5ff9d4a45239c",
+      "vulnerableCommit": "099ef12e2682f076aa8e8d0ccb790536b4e1027f",
+      "class": "mass-assignment",
+      "cwe": "CWE-915",
+      "language": "js-ts",
+      "files": [
+        "packages/payload/src/auth/getFieldsToSign.ts",
+        "packages/payload/src/auth/strategies/jwt.ts"
+      ],
+      "description": "Payload authentication token field handling issue",
+      "advisory": "https://github.com/advisories/GHSA-66wr-7vmr-p5jq",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-6vh2-wg4h-4vwj",
+      "cve": "CVE-2026-69258",
+      "repo": "FlowiseAI/Flowise",
+      "fixCommit": "23b997ee5ef9e269b628bad0f56f1ecb86bd2fca",
+      "vulnerableCommit": "c0ed0e62e49423faa57e3c80ad04e13939f084ed",
+      "class": "mass-assignment",
+      "cwe": "CWE-915",
+      "language": "js-ts",
+      "files": [
+        "packages/server/src/utils/buildAgentflow.ts",
+        "packages/server/src/utils/buildChatflow.ts"
+      ],
+      "description": "Flowise: Unauthenticated Property Injection into Flow Execution Context via Ungated `overrideConfig` Spread in Prediction API",
+      "advisory": "https://github.com/advisories/GHSA-6vh2-wg4h-4vwj",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-728h-4mwj-f2p4",
+      "cve": "CVE-2026-46476",
+      "repo": "FlowiseAI/Flowise",
+      "fixCommit": "f64047bdcf4cbd6a30ec348b9e3f2899ff514e89",
+      "vulnerableCommit": "1cf247eab35c7c3d4db381d23e4dca682fba527b",
+      "class": "mass-assignment",
+      "cwe": "CWE-915",
+      "language": "js-ts",
+      "files": [
+        "packages/server/src/controllers/marketplaces/index.ts",
+        "packages/server/src/services/marketplaces/index.ts"
+      ],
+      "description": "FlowiseAI: CustomTemplate create+update mass-assignment allows cross-workspace template takeover",
+      "advisory": "https://github.com/advisories/GHSA-728h-4mwj-f2p4",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-78pr-c5x5-jggc",
+      "cve": "CVE-2026-46475",
+      "repo": "FlowiseAI/Flowise",
+      "fixCommit": "1cf247eab35c7c3d4db381d23e4dca682fba527b",
+      "vulnerableCommit": "2555f10c11fcf0115b5fc2ff3230976abe462623",
+      "class": "mass-assignment",
+      "cwe": "CWE-915",
+      "language": "js-ts",
+      "files": [
+        "packages/server/src/controllers/assistants/index.ts",
+        "packages/server/src/services/assistants/index.ts"
+      ],
+      "description": "FlowiseAI: Assistant create+update mass-assignment allows cross-workspace assistant takeover",
+      "advisory": "https://github.com/advisories/GHSA-78pr-c5x5-jggc",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-wxrr-jp8m-qq7f",
+      "cve": "CVE-2026-46480",
+      "repo": "FlowiseAI/Flowise",
+      "fixCommit": "dc07f4062b852033554543a3cff3daf3433b0dac",
+      "vulnerableCommit": "4fc67b153a4b3f52fd9073fe3167fdcc95f6723a",
+      "class": "mass-assignment",
+      "cwe": "CWE-915",
+      "language": "js-ts",
+      "files": [
+        "packages/server/src/services/evaluations/index.ts",
+        "packages/server/src/services/evaluator/index.ts"
+      ],
+      "description": "FlowiseAI: Evaluator create+update mass-assignment allows cross-workspace evaluator takeover",
+      "advisory": "https://github.com/advisories/GHSA-wxrr-jp8m-qq7f",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-2364-jh4q-m9vm",
+      "cve": null,
+      "repo": "FlowiseAI/Flowise",
+      "fixCommit": "4d7899d02ca370a5510406be5c91483085a412f9",
+      "vulnerableCommit": "e9bf04ac748dbcd9b7db6616bfee8080e0190739",
+      "class": "missing-authz",
+      "cwe": "CWE-639",
+      "language": "js-ts",
+      "files": [
+        "packages/server/src/enterprise/controllers/organization.controller.ts"
+      ],
+      "description": "Flowise: IDOR vulnerability exists at the GET /api/v1/organization/customer-default-source endpoint",
+      "advisory": "https://github.com/advisories/GHSA-2364-jh4q-m9vm",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-3vf6-64vr-3g56",
+      "cve": "CVE-2026-70483",
+      "repo": "open-webui/open-webui",
+      "fixCommit": "4f93c3e36c1734342a32c312bdb0516c66d8e93c",
+      "vulnerableCommit": "1ac8ef7853bc9f90be75da3688ff8c84f7769178",
+      "class": "missing-authz",
+      "cwe": "CWE-862",
+      "language": "python",
+      "files": [
+        "backend/open_webui/routers/chats.py"
+      ],
+      "description": "Open WebUI: Any authenticated user can cancel another user's chat generation via the chat delete endpoint",
+      "advisory": "https://github.com/advisories/GHSA-3vf6-64vr-3g56",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-8c7q-86fq-vvmh",
+      "cve": "CVE-2026-2651",
+      "repo": "mlflow/mlflow",
+      "fixCommit": "d7290811d8f3c95366d80109424edc1fb1ad966f",
+      "vulnerableCommit": "ecd1ae6b114da46ccb245f59ec739cdd9d0ab65e",
+      "class": "missing-authz",
+      "cwe": "CWE-862",
+      "language": "python",
+      "files": [
+        "mlflow/server/auth/__init__.py"
+      ],
+      "description": "MLflow allows unauthorized access to multipart upload endpoints when the `--serve-artifacts` mode is enabled",
+      "advisory": "https://github.com/advisories/GHSA-8c7q-86fq-vvmh",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-p9x3-w98f-7j3q",
+      "cve": "CVE-2026-28361",
+      "repo": "nocodb/nocodb",
+      "fixCommit": "4e736ee40951c7b4f9760f372780e0712c44b9dd",
+      "vulnerableCommit": "dfbe836577354ba780563a5cf8cb50bfc61a203e",
+      "class": "missing-authz",
+      "cwe": "CWE-639",
+      "language": "js-ts",
+      "files": [
+        "packages/nocodb/src/services/mcp.service.ts"
+      ],
+      "description": "NocoDB Missing Ownership Validation in MCP Token Operations",
+      "advisory": "https://github.com/advisories/GHSA-p9x3-w98f-7j3q",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-x3mg-q38v-m562",
+      "cve": "CVE-2026-105680",
+      "repo": "TryGhost/Ghost",
+      "fixCommit": "cf2f718a67faa342c27989b701554ddd63862165",
+      "vulnerableCommit": "a6028f2331f0efb336b97c1250aa5005fe482c57",
+      "class": "missing-authz",
+      "cwe": "CWE-862",
+      "language": "js-ts",
+      "files": [
+        "ghost/core/core/server/models/relations/authors.js"
+      ],
+      "description": "Ghost: Authorization Issue Allowed Author Role to Delete any Post",
+      "advisory": "https://github.com/advisories/GHSA-x3mg-q38v-m562",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-4v9f-r55g-g6hc",
+      "cve": "CVE-2024-8183",
+      "repo": "PrefectHQ/prefect",
+      "fixCommit": "a69266e077169b8a32ad76b1dd3ea63b96d011c2",
+      "vulnerableCommit": "b8bb495263eed8a992241cd5d5dc39cb1912ce8f",
+      "class": "open-cors",
+      "cwe": "CWE-346",
+      "language": "python",
+      "files": [
+        "src/prefect/server/api/server.py"
+      ],
+      "description": "Prefect CORS (Cross-Origin Resource Sharing) misconfiguration",
+      "advisory": "https://github.com/advisories/GHSA-4v9f-r55g-g6hc",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-4xqm-4p72-87h6",
+      "cve": "CVE-2023-36829",
+      "repo": "getsentry/sentry",
+      "fixCommit": "19248fb9802c252665b802aeab02fdc65ed47dc9",
+      "vulnerableCommit": "3b1db144d8f434201bea67abd7fd9eb3390bb631",
+      "class": "open-cors",
+      "cwe": "CWE-942",
+      "language": "python",
+      "files": [
+        "src/sentry/api/base.py"
+      ],
+      "description": "Sentry CORS misconfiguration",
+      "advisory": "https://github.com/advisories/GHSA-4xqm-4p72-87h6",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-9329-mxxw-qwf8",
+      "cve": "CVE-2025-53092",
+      "repo": "strapi/strapi",
+      "fixCommit": "6e535cb756590b98462d993d0655649e58214aeb",
+      "vulnerableCommit": "0e47ec1b0a372a20f2ceb1a335f43b5cb9d6b3fe",
+      "class": "open-cors",
+      "cwe": "CWE-942",
+      "language": "js-ts",
+      "files": [
+        "packages/core/core/src/middlewares/cors.ts"
+      ],
+      "description": "Strapi core vulnerable to sensitive data exposure via CORS misconfiguration",
+      "advisory": "https://github.com/advisories/GHSA-9329-mxxw-qwf8",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-q3p6-g7c4-829c",
+      "cve": "CVE-2026-34373",
+      "repo": "parse-community/parse-server",
+      "fixCommit": "0347641507891d0013ec57f7c10f012064f41263",
+      "vulnerableCommit": "9793e8fbb2bbe76b7ea799f39d5fb7ee5583b465",
+      "class": "open-cors",
+      "cwe": "CWE-346",
+      "language": "js-ts",
+      "files": [
+        "src/GraphQL/ParseGraphQLServer.js"
+      ],
+      "description": "GraphQL API endpoint ignores CORS origin restriction",
+      "advisory": "https://github.com/advisories/GHSA-q3p6-g7c4-829c",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-q78p-hj9h-5466",
+      "cve": "CVE-2026-53656",
+      "repo": "voxel51/fiftyone",
+      "fixCommit": "7c5b92eec5c7c0210c0c8134351ced77d2800ae0",
+      "vulnerableCommit": "359fc08a70f79920ac8848c5e642f056b9195d0a",
+      "class": "open-cors",
+      "cwe": "CWE-346",
+      "language": "python",
+      "files": [
+        "fiftyone/server/app.py"
+      ],
+      "description": "FiftyOne App server uses wildcard CORS (Access-Control-Allow-Origin: *), enabling cross-origin reads of local server data",
+      "advisory": "https://github.com/advisories/GHSA-q78p-hj9h-5466",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-3573-4c68-g8cc",
+      "cve": "CVE-2026-22032",
+      "repo": "directus/directus",
+      "fixCommit": "dad9576ea9362905cc4de8028d3877caff36dc23",
+      "vulnerableCommit": "e34134363cfa93a8c82d770d33bdc871d9d9672e",
+      "class": "open-redirect",
+      "cwe": "CWE-601",
+      "language": "js-ts",
+      "files": [
+        "api/src/auth/drivers/saml.ts"
+      ],
+      "description": "Directus has open redirect in SAML",
+      "advisory": "https://github.com/advisories/GHSA-3573-4c68-g8cc",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-564j-v29w-rqr6",
+      "cve": null,
+      "repo": "khoj-ai/khoj",
+      "fixCommit": "4daf16e5f916641304e11d56a6071ad365c21a18",
+      "vulnerableCommit": "86a3505d894553d1ef7f8af1fe52ec3ba3f646d7",
+      "class": "open-redirect",
+      "cwe": "CWE-601",
+      "language": "python",
+      "files": [
+        "src/khoj/routers/auth.py",
+        "src/khoj/routers/web_client.py"
+      ],
+      "description": "Khoj Open Redirect Vulnerability in Login Page",
+      "advisory": "https://github.com/advisories/GHSA-564j-v29w-rqr6",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-5vj6-wjr7-5v9f",
+      "cve": "CVE-2025-49592",
+      "repo": "n8n-io/n8n",
+      "fixCommit": "4865d1e360a0fe7b045e295b5e1a29daad12314e",
+      "vulnerableCommit": "02ed7b663184276a1aac96b3cd5b6fa54e554baa",
+      "class": "open-redirect",
+      "cwe": "CWE-601",
+      "language": "js-ts",
+      "files": [
+        "packages/frontend/editor-ui/src/views/SigninView.vue"
+      ],
+      "description": "n8n allows open redirects via the /signin endpoint",
+      "advisory": "https://github.com/advisories/GHSA-5vj6-wjr7-5v9f",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-pfwg-rxf4-97c3",
+      "cve": "CVE-2021-28125",
+      "repo": "apache/superset",
+      "fixCommit": "eb35b804acf4d84cb70d02743e04b8afebbee029",
+      "vulnerableCommit": "e8162cb24fe4dfe782eba921cbec0ddb77c698de",
+      "class": "open-redirect",
+      "cwe": "CWE-601",
+      "language": "python",
+      "files": [
+        "superset/views/redirects.py"
+      ],
+      "description": "Open Redirect in Apache Superset",
+      "advisory": "https://github.com/advisories/GHSA-pfwg-rxf4-97c3",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-xph5-278p-26qx",
+      "cve": "CVE-2025-59426",
+      "repo": "lobehub/lobehub",
+      "fixCommit": "70f52a3c1fadbd41a9db0e699d1e44d9965de445",
+      "vulnerableCommit": "8711ea244c8dcb43c5cb5e74f6679633e241cea4",
+      "class": "open-redirect",
+      "cwe": "CWE-601",
+      "language": "js-ts",
+      "files": [
+        "packages/utils/src/server/correctOIDCUrl.ts"
+      ],
+      "description": "lobe-chat has an Open Redirect",
+      "advisory": "https://github.com/advisories/GHSA-xph5-278p-26qx",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-62mm-xwmv-crhg",
+      "cve": null,
+      "repo": "khoj-ai/khoj",
+      "fixCommit": "21c51b9ace4eb59ce79ac0a93b917289824195cf",
+      "vulnerableCommit": "9cbf620e45e4f2d589fa0d51121a902334edf1fa",
+      "class": "path-traversal",
+      "cwe": "CWE-22",
+      "language": "python",
+      "files": [
+        "src/khoj/routers/web_client.py"
+      ],
+      "description": "khoj has an unauthenticated path traversal in /home/ endpoint that allows file read from server filesystem",
+      "advisory": "https://github.com/advisories/GHSA-62mm-xwmv-crhg",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-88pr-878c-24wf",
+      "cve": null,
+      "repo": "FlowiseAI/Flowise",
+      "fixCommit": "571b5d6218b1c129588ac625c8f20e30905a67cb",
+      "vulnerableCommit": "d07186844263bad057008863037466aff7c3390f",
+      "class": "path-traversal",
+      "cwe": "CWE-22",
+      "language": "js-ts",
+      "files": [
+        "packages/components/nodes/documentloaders/S3Directory/S3Directory.ts",
+        "packages/components/nodes/documentloaders/S3File/S3File.ts"
+      ],
+      "description": "Flowise: Authenticated arbitrary file write in the `S3 Directory` document loader via unsanitized S3 object keys",
+      "advisory": "https://github.com/advisories/GHSA-88pr-878c-24wf",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-cj62-hvv2-2q5h",
+      "cve": "CVE-2026-70592",
+      "repo": "TryGhost/Ghost",
+      "fixCommit": "f466c300191a609ed36c8d7c5d1e33ccd440786b",
+      "vulnerableCommit": "ad50490a27797c00cb5d6eb4a1998415aeb54a52",
+      "class": "path-traversal",
+      "cwe": "CWE-22",
+      "language": "js-ts",
+      "files": [
+        "ghost/core/core/server/api/endpoints/db.js",
+        "ghost/core/core/server/data/exporter/export-filename.js"
+      ],
+      "description": "Ghost: Database Backup Path Traversal",
+      "advisory": "https://github.com/advisories/GHSA-cj62-hvv2-2q5h",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-m65p-9j7q-6w33",
+      "cve": "CVE-2026-116690",
+      "repo": "mlflow/mlflow",
+      "fixCommit": "81730a2ce4ebcd60d5d18f68c96f422ad7e30772",
+      "vulnerableCommit": "7e90050109819dff7e0a0404cd12f3849c6fac10",
+      "class": "path-traversal",
+      "cwe": "CWE-22",
+      "language": "python",
+      "files": [
+        "mlflow/server/handlers.py"
+      ],
+      "description": "MLflow vulnerable to arbitrary file read on unauthenticated servers via prompt model version source",
+      "advisory": "https://github.com/advisories/GHSA-m65p-9j7q-6w33",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-mc8w-wjhw-45x5",
+      "cve": "CVE-2026-114516",
+      "repo": "ether/etherpad",
+      "fixCommit": "9c8d16d50e2fdfd9693ab35c43280410cb4db2fc",
+      "vulnerableCommit": "f8686dda1043b4003efe0d06afce2aea68d814aa",
+      "class": "path-traversal",
+      "cwe": "CWE-22",
+      "language": "js-ts",
+      "files": [
+        "src/node/utils/Minify.ts"
+      ],
+      "description": "Etherpad: Pre-auth arbitrary file read",
+      "advisory": "https://github.com/advisories/GHSA-mc8w-wjhw-45x5",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-96p7-33vc-xgf2",
+      "cve": "CVE-2026-142652",
+      "repo": "Agenta-AI/agenta",
+      "fixCommit": "345d6d3e22bc0ece92ebefdf11d8e453c658e51c",
+      "vulnerableCommit": "9924b1bede0495bed5bc41842a2d08c9d6e29642",
+      "class": "sqli",
+      "cwe": "CWE-89",
+      "language": "python",
+      "files": [
+        "api/oss/src/dbs/postgres/tracing/utils.py"
+      ],
+      "description": "Agenta: SQL injection in tracing full-text content filter",
+      "advisory": "https://github.com/advisories/GHSA-96p7-33vc-xgf2",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-gjrp-xgmh-x9qq",
+      "cve": "CVE-2026-22596",
+      "repo": "TryGhost/Ghost",
+      "fixCommit": "cda236e455a7a30e828b6cba3c430e5796ded955",
+      "vulnerableCommit": "b59f707f670e6f175b669977724ccf16c718430b",
+      "class": "sqli",
+      "cwe": "CWE-89",
+      "language": "js-ts",
+      "files": [
+        "ghost/core/core/server/services/members/members-api/repositories/EventRepository.js"
+      ],
+      "description": "Ghost has SQL Injection in Members Activity Feed",
+      "advisory": "https://github.com/advisories/GHSA-gjrp-xgmh-x9qq",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-jfxj-xf67-x723",
+      "cve": "CVE-2023-49736",
+      "repo": "apache/superset",
+      "fixCommit": "1d403dab9822a8cee6108669c53e53fad881c751",
+      "vulnerableCommit": "2f468900c87c6d384d928815cf85e572215b81c5",
+      "class": "sqli",
+      "cwe": "CWE-89",
+      "language": "python",
+      "files": [
+        "superset/jinja_context.py"
+      ],
+      "description": "Apache Superset SQL injection vulnerability",
+      "advisory": "https://github.com/advisories/GHSA-jfxj-xf67-x723",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-p849-8hwh-84j9",
+      "cve": "CVE-2026-52887",
+      "repo": "nocobase/nocobase",
+      "fixCommit": "68d64e3fcfb8be2ae4f3bfc9e1ee3f85b87c89ce",
+      "vulnerableCommit": "fac62d1d495aec554351113a80500e9e7b4f3d90",
+      "class": "sqli",
+      "cwe": "CWE-89",
+      "language": "js-ts",
+      "files": [
+        "packages/plugins/@nocobase/plugin-notification-in-app-message/src/server/defineMyInAppChannels.ts"
+      ],
+      "description": "NocoBase: SQL injection in /api/myInAppChannels:list filter to PG-superuser RCE",
+      "advisory": "https://github.com/advisories/GHSA-p849-8hwh-84j9",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-pj7x-6wpf-pgvp",
+      "cve": "CVE-2026-105856",
+      "repo": "payloadcms/payload",
+      "fixCommit": "03b78c7e0901d19c67f07bdf6396a276010adbcc",
+      "vulnerableCommit": "d9283dcd12e6ad3f4d870e5f2361dc0d8c022716",
+      "class": "sqli",
+      "cwe": "CWE-89",
+      "language": "js-ts",
+      "files": [
+        "packages/drizzle/src/postgres/createJSONQuery/index.ts",
+        "packages/drizzle/src/sqlite/createJSONQuery/convertPathToJSONTraversal.ts"
+      ],
+      "description": "Payload: SQL injection in SQLite/Postgres",
+      "advisory": "https://github.com/advisories/GHSA-pj7x-6wpf-pgvp",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-2wqp-q3c6-ccj5",
+      "cve": "CVE-2026-115886",
+      "repo": "mlflow/mlflow",
+      "fixCommit": "bac30b4148c4f40045b4d4db07ae60ab3838803f",
+      "vulnerableCommit": "e3e69c97d200d011ae9f2a57c15dd50248437459",
+      "class": "ssrf",
+      "cwe": "CWE-918",
+      "language": "python",
+      "files": [
+        "mlflow/server/handlers.py"
+      ],
+      "description": "MLflow: SSRF on unauthenticated MLflow servers via third-party scorer kwargs in the scorer invoke, register, and GenAI evaluate endpoints",
+      "advisory": "https://github.com/advisories/GHSA-2wqp-q3c6-ccj5",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-354h-gmhv-mr9c",
+      "cve": "CVE-2026-105682",
+      "repo": "TryGhost/Ghost",
+      "fixCommit": "815962dd2760e55c5dc8d0fb7fac732a7634566f",
+      "vulnerableCommit": "2f6564591f34c519ed5d4c851da282b8c3b5428f",
+      "class": "ssrf",
+      "cwe": "CWE-918",
+      "language": "js-ts",
+      "files": [
+        "ghost/core/core/server/services/webhooks/webhook-trigger.js"
+      ],
+      "description": "Ghost: Server-Side Request Forgery in Webhook Trigger",
+      "advisory": "https://github.com/advisories/GHSA-354h-gmhv-mr9c",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-hfhx-w8p8-4hc7",
+      "cve": "CVE-2026-73307",
+      "repo": "Budibase/budibase",
+      "fixCommit": "72e602d68daeebe3b95b0ed87acd351a38e327d7",
+      "vulnerableCommit": "60c8ca920747a925cd08259e91be10898c1280ef",
+      "class": "ssrf",
+      "cwe": "CWE-918",
+      "language": "js-ts",
+      "files": [
+        "packages/server/src/utilities/fileUtils.ts"
+      ],
+      "description": "Budibase: SSRF via bare fetch() in uploadUrl during AI table generation",
+      "advisory": "https://github.com/advisories/GHSA-hfhx-w8p8-4hc7",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-hx8v-g79f-8w5f",
+      "cve": "CVE-2026-59823",
+      "repo": "BerriAI/litellm",
+      "fixCommit": "47214be317f45a2d2ac08258362e0481411eb427",
+      "vulnerableCommit": "93faf321df159b1ef65a98cc29a70958a96d184a",
+      "class": "ssrf",
+      "cwe": "CWE-918",
+      "language": "python",
+      "files": [
+        "litellm/proxy/litellm_pre_call_utils.py",
+        "litellm/responses/file_search/emulated_handler.py"
+      ],
+      "description": "LiteLLM Proxy has server-side request forgery via the `user_config` request parameter",
+      "advisory": "https://github.com/advisories/GHSA-hx8v-g79f-8w5f",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-wrr5-j383-f7h2",
+      "cve": "CVE-2026-79914",
+      "repo": "nocobase/nocobase",
+      "fixCommit": "037dade8592fbab4324107285463f92b45aaa2ff",
+      "vulnerableCommit": "a88f6e63959990c0009736f3622ba035373541bf",
+      "class": "ssrf",
+      "cwe": "CWE-918",
+      "language": "js-ts",
+      "files": [
+        "packages/plugins/@nocobase/plugin-action-custom-request/src/server/actions/send.ts"
+      ],
+      "description": "NocoBase: @nocobase/plugin-action-custom-request allows server-side request forgery through runtime URL overrides",
+      "advisory": "https://github.com/advisories/GHSA-wrr5-j383-f7h2",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-4q3h-vp4r-prv2",
+      "cve": "CVE-2026-27804",
+      "repo": "parse-community/parse-server",
+      "fixCommit": "9b94083accb7f3e72c6b8126c195c7a03dd2dfd7",
+      "vulnerableCommit": "035b9b549ebaac78e6e1a8d7727c216447b3c51e",
+      "class": "weak-jwt",
+      "cwe": "CWE-345",
+      "language": "js-ts",
+      "files": [
+        "src/Adapters/Auth/google.js"
+      ],
+      "description": "Parse Server: Account takeover via JWT algorithm confusion in Google auth adapter",
+      "advisory": "https://github.com/advisories/GHSA-4q3h-vp4r-prv2",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-8ffj-4hx4-9pgf",
+      "cve": "CVE-2026-39413",
+      "repo": "HKUDS/LightRAG",
+      "fixCommit": "728f2e54509d93e0a44f929c7f83f2c88d6d291b",
+      "vulnerableCommit": "9944ce1cd1b3c3a951db3ac4c907169358004fca",
+      "class": "weak-jwt",
+      "cwe": "CWE-347",
+      "language": "python",
+      "files": [
+        "lightrag/api/auth.py"
+      ],
+      "description": "lightrag-hku: JWT Algorithm Confusion Vulnerability",
+      "advisory": "https://github.com/advisories/GHSA-8ffj-4hx4-9pgf",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-vwcg-c828-9822",
+      "cve": "CVE-2026-25893",
+      "repo": "frangoteam/FUXA",
+      "fixCommit": "fe82348d160904d0013b9a3e267d50158f5c7afb",
+      "vulnerableCommit": "19c2471833e410eea235b81857ddcfde7b3851a0",
+      "class": "weak-jwt",
+      "cwe": "CWE-285",
+      "language": "js-ts",
+      "files": [
+        "server/api/jwt-helper.js"
+      ],
+      "description": "FUXA Unauthenticated Remote Code Execution via Admin JWT Minting",
+      "advisory": "https://github.com/advisories/GHSA-vwcg-c828-9822",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-xcw4-53cc-hv32",
+      "cve": "CVE-2026-59163",
+      "repo": "mnemosyne-oss/mnemosyne",
+      "fixCommit": "a0b6b8711a1a485304971710dc3571e29ff9dbeb",
+      "vulnerableCommit": "6cba87a3c2f08e127c7df4893a306737e8064859",
+      "class": "weak-jwt",
+      "cwe": "CWE-347",
+      "language": "python",
+      "files": [
+        "mnemosyne/core/sync_server.py"
+      ],
+      "description": "Mnemosyne has JWT signature verification bypass sync server that allows authentication bypass",
+      "advisory": "https://github.com/advisories/GHSA-xcw4-53cc-hv32",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-5cmv-3rc4-7279",
+      "cve": "CVE-2026-44264",
+      "repo": "WeblateOrg/weblate",
+      "fixCommit": "85abc9df88b7464f4c0e794aef752e45f4230f75",
+      "vulnerableCommit": "6cf892c7bd50b667a65a99d716a90694f7d9f203",
+      "class": "xss",
+      "cwe": "CWE-79",
+      "language": "python",
+      "files": [
+        "weblate/utils/markdown.py"
+      ],
+      "description": "Weblate vulnerable to XSS via crafted Markdown",
+      "advisory": "https://github.com/advisories/GHSA-5cmv-3rc4-7279",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-hvq6-2r72-p2x7",
+      "cve": "CVE-2026-75526",
+      "repo": "django-cms/django-cms",
+      "fixCommit": "b56a568844ff3702495945f73a31d0868285bf88",
+      "vulnerableCommit": "27b1f6313232ea7806b25dc8a207dabf3a8f6d29",
+      "class": "xss",
+      "cwe": "CWE-79",
+      "language": "python",
+      "files": [
+        "cms/admin/placeholderadmin.py",
+        "cms/plugin_rendering.py"
+      ],
+      "description": "django CMS: Stored XSS in edit-mode plugin exception rendering",
+      "advisory": "https://github.com/advisories/GHSA-hvq6-2r72-p2x7",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-pwxh-7358-jq2x",
+      "cve": "CVE-2026-70492",
+      "repo": "open-webui/open-webui",
+      "fixCommit": "bc600d3f085802c45aa8f38c30e6e8c986bde6cc",
+      "vulnerableCommit": "067cf31f405581bd5ef77e8aebc060b1d986e8d4",
+      "class": "xss",
+      "cwe": "CWE-79",
+      "language": "js-ts",
+      "files": [
+        "src/lib/components/chat/Messages/Markdown/KatexRenderer.svelte"
+      ],
+      "description": "Open WebUI: Stored XSS via unescaped KaTeX render-error fallback in rendered messages",
+      "advisory": "https://github.com/advisories/GHSA-pwxh-7358-jq2x",
+      "set": "unseen"
+    },
+    {
+      "id": "GHSA-r6wx-627v-gh2f",
+      "cve": "CVE-2024-54128",
+      "repo": "directus/directus",
+      "fixCommit": "4487fb18d5cb09e071b111d2dc0c9d6bcb437633",
+      "vulnerableCommit": "7dc377f8fd7a3811e19291a2521d775498455422",
+      "class": "xss",
+      "cwe": "CWE-80",
+      "language": "js-ts",
+      "files": [
+        "app/src/views/private/components/comments-sidebar-detail.vue"
+      ],
+      "description": "Directus has an HTML Injection in Comment",
+      "advisory": "https://github.com/advisories/GHSA-r6wx-627v-gh2f",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-v2wc-pfq2-5cm6",
+      "cve": "CVE-2020-11001",
+      "repo": "wagtail/wagtail",
+      "fixCommit": "61045ceefea114c40ac4b680af58990dbe732389",
+      "vulnerableCommit": "081705fc7a2d9aec75da25a3593b490f3c145d2b",
+      "class": "xss",
+      "cwe": "CWE-79",
+      "language": "python",
+      "files": [
+        "wagtail/admin/compare.py"
+      ],
+      "description": "Possible XSS attack in Wagtail",
+      "advisory": "https://github.com/advisories/GHSA-v2wc-pfq2-5cm6",
+      "set": "tuning"
+    },
+    {
+      "id": "GHSA-xhq9-whgq-49j5",
+      "cve": "CVE-2026-63459",
+      "repo": "vendurehq/vendure",
+      "fixCommit": "d7aa42a3f0cb524297a1a2fdf700e4aba9aca684",
+      "vulnerableCommit": "d61f3ffc8e5cf1d913942022bc672d28a26aa557",
+      "class": "xss",
+      "cwe": "CWE-79",
+      "language": "js-ts",
+      "files": [
+        "packages/dashboard/src/lib/components/shared/table-cell/order-table-cell-components.tsx"
+      ],
+      "description": "Vendure has stored XSS in the Admin Dashboard via unsafe HTML-stripping (innerHTML) of entity descriptions",
+      "advisory": "https://github.com/advisories/GHSA-xhq9-whgq-49j5",
+      "set": "unseen"
+    }
+  ]
+}

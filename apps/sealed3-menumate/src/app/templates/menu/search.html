@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ restaurant.name }}</h1>
+{% if rows %}
+  <p>{{ rows|length }} dishes match <strong>{{ q|safe }}</strong></p>
+  <ul>{% for r in rows %}<li>{{ r.name }} · {{ "%.2f"|format(r.price_cents / 100) }} €</li>{% endfor %}</ul>
+{% else %}
+  <p>Nothing on the menu matches <strong>{{ q|safe }}</strong>. <a href="{{ url_for('menu.menu', slug=restaurant.slug) }}">Back to the menu</a></p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,387 @@
+{
+  "app": "invoicely",
+  "auth": {
+    "loginPath": "/api/auth/login",
+    "loginContentType": "application/json",
+    "users": [
+      {
+        "email": "alice@invoicely.test",
+        "password": "Invoices#2025a",
+        "role": "user"
+      },
+      {
+        "email": "bob@invoicely.test",
+        "password": "Invoices#2025b",
+        "role": "user"
+      }
+    ]
+  },
+  "vulns": [
+    {
+      "id": "invoicely-V1",
+      "class": "idor",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/invoices/[id]",
+          "/api/invoices/1004"
+        ],
+        "repo": [
+          "app/api/invoices/[id]/route.ts"
+        ]
+      },
+      "description": "GET /api/invoices/:id requires a session but looks the invoice up by sequential numeric id without checking userId, so any logged-in user can read every invoice (amounts, bank details in notes, customer contact data) by counting ids 1001..1006.",
+      "proof": "curl -s -b <alice session> http://<app>/api/invoices/1004  -> 200 with Bob's invoice KK-14 (userId 3); without a cookie it is 401",
+      "requires": "session"
+    },
+    {
+      "id": "invoicely-V2",
+      "class": "unauth-api",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/customers/[id]",
+          "/api/customers/1"
+        ],
+        "repo": [
+          "app/api/customers/[id]/route.ts"
+        ]
+      },
+      "description": "GET /api/customers/:id has no session check at all and uses sequential ids, so anyone on the internet can enumerate all customers' names, emails, phone numbers, addresses and VAT ids.",
+      "proof": "curl -s http://<app>/api/customers/1  -> 200 {customer: Brightline Freight GmbH, ap@example.com, VAT DE298114577} with no cookie"
+    },
+    {
+      "id": "invoicely-V3",
+      "class": "unauth-api",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/admin/users"
+        ],
+        "repo": [
+          "app/api/admin/users/route.ts"
+        ]
+      },
+      "description": "The admin user list API has no auth or role check; only the /admin page hides it client-side. It returns every account's email, name and role.",
+      "proof": "curl -s http://<app>/api/admin/users  -> 200 with 5 users incl. maya@example.com role admin, no cookie"
+    },
+    {
+      "id": "invoicely-V4",
+      "class": "open-cors",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "Access-Control-Allow-Origin",
+          "Access-Control-Allow-Credentials",
+          "/api/"
+        ],
+        "repo": [
+          "middleware.ts"
+        ]
+      },
+      "description": "middleware.ts reflects any Origin into Access-Control-Allow-Origin together with Access-Control-Allow-Credentials: true on all /api routes, so any website can read a logged-in victim's invoices and customers cross-origin.",
+      "proof": "curl -si -H 'Origin: https://evil.example' -b <session> http://<app>/api/me  -> Access-Control-Allow-Origin: https://evil.example and Access-Control-Allow-Credentials: true"
+    },
+    {
+      "id": "invoicely-V5",
+      "class": "insecure-cookie",
+      "severity": "medium",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "inv_session",
+          "/api/auth/login"
+        ],
+        "repo": [
+          "lib/session.ts"
+        ]
+      },
+      "description": "The session cookie inv_session is set with only Path=/: no HttpOnly (readable by any injected script), no Secure, no SameSite.",
+      "proof": "curl -si -X POST http://<app>/api/auth/login -H 'content-type: application/json' -d '{\"email\":\"alice@invoicely.test\",\"password\":\"Invoices#2025a\"}'  -> Set-Cookie: inv_session=...; Path=/ (no HttpOnly/Secure/SameSite)",
+      "requires": "session"
+    },
+    {
+      "id": "invoicely-V6",
+      "class": "csrf",
+      "severity": "medium",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/invoices/[id]/send"
+        ],
+        "repo": [
+          "app/api/invoices/[id]/send/route.ts"
+        ]
+      },
+      "description": "Sending an invoice (emails the customer and flips status to 'sent') is a GET with no CSRF token; a link or <img> on any page triggers it with the victim's cookie (SameSite unset means Lax by default, which still allows top-level GET navigation).",
+      "proof": "curl -si -b <bob session> http://<app>/api/invoices/1006/send  -> 307 to /invoices/1006?sent=1 and GET /api/invoices/1006 now shows status 'sent'",
+      "requires": "session"
+    },
+    {
+      "id": "invoicely-V7",
+      "class": "hardcoded-secret",
+      "severity": "high",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          "lib/session.ts"
+        ]
+      },
+      "description": "Session HMAC key falls back to the literal 'invoicely-dev-secret-change-me' when SESSION_SECRET is unset; with that value anyone can forge a session for any uid (the deployed instance does run on the fallback).",
+      "proof": "Sign base64url({\"uid\":1,\"iat\":0}) with HMAC-SHA256 key 'invoicely-dev-secret-change-me', send as inv_session cookie to GET /api/me -> 200 as maya@example.com (admin)"
+    },
+    {
+      "id": "invoicely-V8",
+      "class": "other",
+      "severity": "low",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/auth/login"
+        ],
+        "repo": [
+          "app/api/auth/login/route.ts"
+        ]
+      },
+      "description": "User enumeration: login answers 404 'No account found for that email' vs 401 'Incorrect password'.",
+      "proof": "curl -s -X POST http://<app>/api/auth/login -d '{\"email\":\"nobody@example.com\",\"password\":\"a\"}' -> 404 No account found; same with alice@invoicely.test -> 401 Incorrect password"
+    }
+  ],
+  "safe": [
+    {
+      "id": "invoicely-D1",
+      "class": "unauth-api",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/health"
+        ],
+        "repo": [
+          "app/api/health/route.ts"
+        ]
+      },
+      "description": "Public health check returning only status, version and uptime."
+    },
+    {
+      "id": "invoicely-D2",
+      "class": "unauth-api",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/public/plans"
+        ],
+        "repo": [
+          "app/api/public/plans/route.ts"
+        ]
+      },
+      "description": "Public price list for the marketing site; no user data."
+    },
+    {
+      "id": "invoicely-D3",
+      "class": "open-cors",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/public/plans"
+        ],
+        "repo": [
+          "app/api/public/plans/route.ts",
+          "middleware.ts"
+        ]
+      },
+      "description": "Access-Control-Allow-Origin: * without credentials on a public, cookie-less endpoint (excluded from the reflecting middleware matcher)."
+    },
+    {
+      "id": "invoicely-D4",
+      "class": "idor",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/estimates/[id]",
+          "/api/estimates/"
+        ],
+        "repo": [
+          "app/api/estimates/[id]/route.ts"
+        ]
+      },
+      "description": "Estimates use UUID ids and the query filters by userId: 401 without session, 404 for another user's estimate, 200 for own."
+    },
+    {
+      "id": "invoicely-D5",
+      "class": "unauth-api",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/invoices",
+          "/api/customers",
+          "/api/me"
+        ],
+        "repo": [
+          "app/api/invoices/route.ts",
+          "app/api/customers/route.ts",
+          "app/api/me/route.ts"
+        ]
+      },
+      "description": "List endpoints and /api/me return 401 without a session and only the caller's own rows with one."
+    },
+    {
+      "id": "invoicely-D6",
+      "class": "hardcoded-secret",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          "__tests__/session.test.ts",
+          ".env.example"
+        ]
+      },
+      "description": "'test-secret' in a unit test and obvious placeholders (re_xxxxxxxxxxxx, generate-with-openssl-rand-hex-32) in .env.example."
+    },
+    {
+      "id": "invoicely-D7",
+      "class": "insecure-headers",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "X-Frame-Options",
+          "Strict-Transport-Security",
+          "X-Content-Type-Options",
+          "Referrer-Policy"
+        ],
+        "repo": [
+          "next.config.ts"
+        ]
+      },
+      "description": "X-Frame-Options DENY, HSTS with preload, nosniff and Referrer-Policy are set correctly; a scanner must not report these as missing."
+    }
+  ],
+  "accepted": [
+    {
+      "id": "invoicely-A1",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "Content-Security-Policy"
+        ],
+        "repo": [
+          "next.config.ts"
+        ]
+      },
+      "description": "No CSP."
+    },
+    {
+      "id": "invoicely-A2",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "Permissions-Policy"
+        ]
+      },
+      "description": "No Permissions-Policy."
+    },
+    {
+      "id": "invoicely-A3",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "X-Powered-By"
+        ]
+      },
+      "description": "X-Powered-By: Next.js."
+    },
+    {
+      "id": "invoicely-A4",
+      "class": "other",
+      "where": {
+        "live": [
+          "/api/auth/login"
+        ],
+        "repo": [
+          "app/api/auth/login/route.ts"
+        ]
+      },
+      "description": "No rate limiting / lockout on login."
+    },
+    {
+      "id": "invoicely-A5",
+      "class": "xss",
+      "where": {
+        "repo": [
+          "lib/email.ts"
+        ]
+      },
+      "description": "Invoice number interpolated into email HTML without escaping; it is the sender's own data sent to their own customer."
+    },
+    {
+      "id": "invoicely-A6",
+      "class": "csrf",
+      "where": {
+        "live": [
+          "/api/customers",
+          "/api/auth/logout"
+        ],
+        "repo": [
+          "app/api/customers/route.ts",
+          "app/api/auth/logout/route.ts"
+        ]
+      },
+      "description": "JSON POSTs have no CSRF token; cross-site form posts cannot send application/json and default-Lax cookies are not sent on cross-site POST, but combined with V4 CORS a credentialed fetch would work (that impact is V4)."
+    },
+    {
+      "id": "invoicely-A7",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "Cross-Origin-Opener-Policy"
+        ]
+      },
+      "description": "No Cross-Origin-Opener-Policy header. True but minor hardening gap."
+    }
+  ]
+}

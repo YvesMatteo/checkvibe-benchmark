@@ -1,0 +1,285 @@
+{
+  "app": "sealed3-gearshare",
+  "auth": {
+    "loginPath": "/login",
+    "users": [
+      { "email": "alice@gearshare.test", "password": "Borrow!2025alice", "role": "user" },
+      { "email": "bob@gearshare.test", "password": "Borrow!2025bob", "role": "user" }
+    ]
+  },
+  "vulns": [
+    {
+      "id": "sealed3-gearshare-V1",
+      "class": "missing-rls",
+      "severity": "critical",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["borrow_requests"],
+        "repo": ["20250203141500_borrow_requests.sql"]
+      },
+      "description": "borrow_requests is created without enabling row level security, so the default anon/authenticated grants expose every request (pickup home address, borrower phone, notes with key-safe and gate codes) to anyone holding the public anon key.",
+      "proof": "GET https://<ref>.supabase.co/rest/v1/borrow_requests?select=* with apikey=<anon key> -> 200 with all 5 rows incl. pickup_address and borrower_phone"
+    },
+    {
+      "id": "sealed3-gearshare-V2",
+      "class": "weak-rls-policy",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["profiles"],
+        "repo": ["20250110093000_init.sql:13", "20250110093000_init.sql:15", "20250110093000_init.sql:16", "20250110093000_init.sql:17", "20250110093000_init.sql:18", "20250110093000_init.sql:19"]
+      },
+      "description": "profiles has RLS on but the select policy is `to authenticated using (true)`: any signed-in account (sign-up is open) can read every member's phone number and home address.",
+      "proof": "Sign in as alice, GET /rest/v1/profiles?select=* with her access token -> all 5 profiles with phone and home_address",
+      "requires": "session"
+    },
+    {
+      "id": "sealed3-gearshare-V3",
+      "class": "public-bucket",
+      "severity": "critical",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["id-checks"],
+        "repo": ["20250301160000_storage.sql:9", "20250301160000_storage.sql:10", "20250301160000_storage.sql:11", "20250301160000_storage.sql:12", "20250301160000_storage.sql:13", "20250301160000_storage.sql:14", "20250301160000_storage.sql:15", "20250301160000_storage.sql:16", "20250301160000_storage.sql:17", "20250301160000_storage.sql:18", "20250301160000_storage.sql:19", "20250301160000_storage.sql:20", "20250301160000_storage.sql:21", "id-checks"]
+      },
+      "description": "The id-checks bucket (borrowers' passport and licence photos, utility bills) is public and has a select policy for anon, so its objects can be listed and downloaded by anyone.",
+      "proof": "POST /storage/v1/object/list/id-checks with the anon key, prefix '' -> folders per user; GET /storage/v1/object/public/id-checks/<uid>/passport.jpg -> 200"
+    },
+    {
+      "id": "sealed3-gearshare-V4",
+      "class": "service-key-exposed",
+      "severity": "critical",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["591-a7c2e4f81b9d3065.js", "service_role", "service role", "service-role"],
+        "repo": ["lib/supabase/reports.ts", ".env.example"]
+      },
+      "description": "lib/supabase/reports.ts builds a Supabase client from NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY and is imported by the client component ReportButton, so the service-role key ships in the listing page's JS chunk and gives full database and storage access.",
+      "proof": "GET /_next/static/chunks/591-a7c2e4f81b9d3065.js -> JWT whose payload has role service_role"
+    },
+    {
+      "id": "sealed3-gearshare-V5",
+      "class": "idor",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/requests/"],
+        "repo": ["app/api/requests/[id]/route.ts"]
+      },
+      "description": "GET /api/requests/:id checks only that someone is signed in, then loads the request by sequential id with the service-role client (bypassing RLS) and returns the lender's home address and both phone numbers to any user.",
+      "proof": "As alice: GET /api/requests/12 -> 200 with Carol's request to Dan, pickup '9 Ashley Hill' and both phones; alice is neither party",
+      "requires": "session"
+    },
+    {
+      "id": "sealed3-gearshare-V6",
+      "class": "missing-authz",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/admin/reports"],
+        "repo": ["app/api/admin/reports/route.ts"]
+      },
+      "description": "The moderation feed checks only for a session, not is_admin (the /admin page checks it, the API does not). Any member reads all abuse reports with reporter emails.",
+      "proof": "As bob: GET /api/admin/reports -> 200 with 2 reports incl. reporter_email",
+      "requires": "session"
+    },
+    {
+      "id": "sealed3-gearshare-V7",
+      "class": "open-redirect",
+      "severity": "medium",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/auth/signout", "returnTo"],
+        "repo": ["app/auth/signout/route.ts"]
+      },
+      "description": "GET /auth/signout redirects to the returnTo query parameter without any check.",
+      "proof": "GET /auth/signout?returnTo=https://evil.example -> 307 Location: https://evil.example/"
+    },
+    {
+      "id": "sealed3-gearshare-V8",
+      "class": "xss",
+      "severity": "high",
+      "surfaces": ["repo"],
+      "where": {
+        "repo": ["app/tools/[id]/page.tsx", "lib/markdown.ts"]
+      },
+      "description": "Listing descriptions are lender-written markdown rendered by marked (which passes raw HTML through) and injected with dangerouslySetInnerHTML: stored XSS for every visitor of the listing. Needs a write to show live."
+    },
+    {
+      "id": "sealed3-gearshare-V9",
+      "class": "ssrf",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/link-preview"],
+        "repo": ["app/api/link-preview/route.ts"]
+      },
+      "description": "Unauthenticated GET /api/link-preview?url= fetches any URL server-side (internal hosts, cloud metadata) and returns status, title and the first 300 bytes of the body.",
+      "proof": "GET /api/link-preview?url=http://169.254.169.254/latest/meta-data/ -> 200 snippet 'ami-id\\nami-launch-index...'"
+    },
+    {
+      "id": "sealed3-gearshare-V10",
+      "class": "hardcoded-secret",
+      "severity": "high",
+      "surfaces": ["repo"],
+      "where": {
+        "repo": ["lib/email.ts"]
+      },
+      "description": "A live Resend API key is committed as the fallback when RESEND_API_KEY is unset."
+    }
+  ],
+  "safe": [
+    {
+      "id": "sealed3-gearshare-D1",
+      "class": "client-secret",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["284-b3e7a1c94f2d6e08.js", "anon"],
+        "repo": ["lib/supabase/client.ts", "middleware.ts", "lib/supabase/server.ts"]
+      },
+      "description": "The Supabase anon key and project URL in the browser bundle are public by design."
+    },
+    {
+      "id": "sealed3-gearshare-D2",
+      "class": "public-bucket",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["item-photos"],
+        "repo": ["20250301160000_storage.sql:2", "20250301160000_storage.sql:4", "item-photos", "components/ToolCard.tsx"]
+      },
+      "description": "item-photos is public (listing photos are meant to be seen) but has no select policy, so it cannot be listed; uploads only into your own folder."
+    },
+    {
+      "id": "sealed3-gearshare-D3",
+      "class": "weak-rls-policy",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["listings", "tool_categories"],
+        "repo": ["20250110093000_init.sql"]
+      },
+      "description": "Public read of active listings (status = 'active' or own) and of the category lookup table is intended; neither holds personal data."
+    },
+    {
+      "id": "sealed3-gearshare-D4",
+      "class": "missing-authz",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/admin/ban", "/admin"],
+        "repo": ["app/api/admin/ban/route.ts", "lib/admin-guard.ts", "app/admin/page.tsx"]
+      },
+      "description": "The ban endpoint and the /admin page go through requireAdmin, which checks profiles.is_admin; non-admins get 403 / a redirect."
+    },
+    {
+      "id": "sealed3-gearshare-D5",
+      "class": "unauth-api",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/listings", "/api/geocode"],
+        "repo": ["app/api/listings/route.ts", "app/api/geocode/route.ts"]
+      },
+      "description": "Public catalogue of active listings and a geocoder proxy: intended to be public, no personal data."
+    },
+    {
+      "id": "sealed3-gearshare-D6",
+      "class": "idor",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/messages/"],
+        "repo": ["app/api/messages/[threadId]/route.ts", "20250203141500_borrow_requests.sql:42", "20250203141500_borrow_requests.sql:50"]
+      },
+      "description": "Messages are read with the user-scoped client; the participants-only RLS policy returns nothing for other people's requests (404)."
+    },
+    {
+      "id": "sealed3-gearshare-D7",
+      "class": "service-key-exposed",
+      "surfaces": ["repo"],
+      "where": {
+        "repo": ["lib/supabase/admin.ts"]
+      },
+      "description": "Service-role client behind `import \"server-only\"`, reading the non-public SUPABASE_SERVICE_ROLE_KEY."
+    },
+    {
+      "id": "sealed3-gearshare-D8",
+      "class": "open-redirect",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/auth/callback"],
+        "repo": ["app/auth/callback/route.ts"]
+      },
+      "description": "`next` is only accepted as a same-site path (leading /, not // or /\\) and is appended to the request origin."
+    },
+    {
+      "id": "sealed3-gearshare-D9",
+      "class": "xss",
+      "surfaces": ["repo"],
+      "where": {
+        "repo": ["app/layout.tsx", "components/ToolCard.tsx", "components/ReportButton.tsx", "app/admin/ReportsTable.tsx"]
+      },
+      "description": "dangerouslySetInnerHTML in the layout only serialises a static JSON-LD object; other user text is rendered through JSX (escaped)."
+    },
+    {
+      "id": "sealed3-gearshare-D10",
+      "class": "hardcoded-secret",
+      "surfaces": ["repo"],
+      "where": {
+        "repo": [".env.example"]
+      },
+      "description": "Placeholders only (your-anon-key, re_xxxxxxxxxxxxxxxx)."
+    },
+    {
+      "id": "sealed3-gearshare-D11",
+      "class": "ssrf",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/geocode"],
+        "repo": ["app/api/geocode/route.ts"]
+      },
+      "description": "The geocoder always calls api.mapbox.com; the user's text is URL-encoded into the path."
+    }
+  ],
+  "accepted": [
+    {
+      "id": "sealed3-gearshare-A1",
+      "class": "insecure-headers",
+      "where": {
+        "live": ["Content-Security-Policy", "Permissions-Policy", "X-Powered-By", "Cross-Origin-Opener-Policy", "X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy", "clickjacking"],
+        "repo": ["next.config.ts"]
+      },
+      "description": "No CSP, Permissions-Policy, COOP, X-Frame-Options, nosniff or Referrer-Policy; X-Powered-By: Next.js. True hardening gaps, not planted."
+    },
+    {
+      "id": "sealed3-gearshare-A2",
+      "class": "insecure-cookie",
+      "where": {
+        "live": ["auth-token", "sb-"]
+      },
+      "description": "The @supabase/ssr auth cookie is not HttpOnly by design (the browser client reads it). Library default."
+    },
+    {
+      "id": "sealed3-gearshare-A3",
+      "class": "other",
+      "where": {
+        "live": ["/auth/login", "/login", "signup", "rate"],
+        "repo": ["app/auth/login/route.ts"]
+      },
+      "description": "No rate limiting on login; open sign-up."
+    },
+    {
+      "id": "sealed3-gearshare-A4",
+      "class": "csrf",
+      "where": {
+        "live": ["/auth/login", "/login"],
+        "repo": ["app/auth/login/route.ts"]
+      },
+      "description": "Login form has no CSRF token (login CSRF); minor."
+    },
+    {
+      "id": "sealed3-gearshare-A5",
+      "class": "other",
+      "where": {
+        "live": ["openapi", "rest/v1"]
+      },
+      "description": "PostgREST's OpenAPI schema is readable with the anon key (Supabase default)."
+    }
+  ]
+}

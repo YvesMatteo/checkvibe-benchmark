@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+api/.env
+api/uploads/
+api/web_dist/
+node_modules/
+web/dist/
+web/.env.local
+.DS_Store

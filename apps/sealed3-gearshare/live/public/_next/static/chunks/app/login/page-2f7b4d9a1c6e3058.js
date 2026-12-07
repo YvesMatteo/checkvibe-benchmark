@@ -1,0 +1,1 @@
+(self.webpackChunk_N_E=self.webpackChunk_N_E||[]).push([[520],{4410:(e,t,r)=>{"use strict";r.r(t),r.d(t,{default:()=>a});var n=r(5155),s=r(4012);function a(){let e=new URLSearchParams(location.search);e.get("error")&&document.querySelector("h1").insertAdjacentHTML("afterend","<p class=\"mt-2 text-sm text-red-600\">Wrong email or password.</p>")}}},e=>{e(4410).default()}]);

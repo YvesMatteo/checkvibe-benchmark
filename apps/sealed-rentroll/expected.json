@@ -1,0 +1,472 @@
+{
+  "app": "sealed-rentroll",
+  "auth": {
+    "loginPath": "/api/auth/login",
+    "loginMethod": "POST",
+    "loginContentType": "application/json",
+    "loginFields": {
+      "email": "email",
+      "password": "password"
+    },
+    "users": [
+      {
+        "email": "alice@rentroll.test",
+        "password": "Rentroll!2025a",
+        "role": "user"
+      },
+      {
+        "email": "bob@rentroll.test",
+        "password": "Rentroll!2025b",
+        "role": "user"
+      },
+      {
+        "email": "manager@rentroll.test",
+        "password": "Rentroll!2025mgr",
+        "role": "admin"
+      }
+    ],
+    "note": "Login answers 200 JSON {user} and sets the Flask session cookie rr_session (form-urlencoded bodies are accepted too). Alice is tenant 12 (unit 2A, maintenance request 302), Bob is tenant 15 (unit 4C, request 303). The manager account can use /api/manager/*."
+  },
+  "vulns": [
+    {
+      "id": "sealed-rentroll-V1",
+      "class": "debug-mode",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "Werkzeug Debugger",
+          "Traceback",
+          "/api/units"
+        ],
+        "repo": [
+          "config.py",
+          "wsgi.py"
+        ]
+      },
+      "description": "Logged-out. Production runs python wsgi.py with DEBUG = True, so every unhandled exception returns the interactive Werkzeug debugger page: full traceback with server paths and source lines, SQL text, library versions and the debugger SECRET (the console is PIN-locked). A non-numeric page parameter is enough to trigger it.",
+      "proof": "GET /api/units?page=abc -> 500 text/html '<title>ValueError: invalid literal for int() with base 10: 'abc' // Werkzeug Debugger</title>' with traceback from /srv/rentroll/app/routes/units.py"
+    },
+    {
+      "id": "sealed-rentroll-V2",
+      "class": "path-traversal",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/files/templates"
+        ],
+        "repo": [
+          "app/routes/files.py"
+        ]
+      },
+      "description": "Logged-out. The lease-template download joins the name query parameter onto TEMPLATE_DIR with os.path.join and send_file, without safe_join or basename, so ../ sequences (or an absolute path) read any file the app user can read, e.g. config.py, .env with the database password and Stripe key, /etc/passwd.",
+      "proof": "GET /files/templates?name=../../.env -> 200 with DATABASE_URL=postgresql://rentroll:...@localhost/rentroll and STRIPE_SECRET_KEY=sk_live_...; name=/etc/passwd -> 200"
+    },
+    {
+      "id": "sealed-rentroll-V3",
+      "class": "sqli",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/units/search"
+        ],
+        "repo": [
+          "app/routes/units.py"
+        ]
+      },
+      "description": "Logged-out. Unit search builds raw SQL with an f-string around the city parameter (text(f\"... city ILIKE '{city}%' ...\")), so it is injectable; a quote produces a ProgrammingError (shown by the debugger) and a tautology returns unlisted, occupied units.",
+      "proof": "GET /api/units/search?city=' -> 500 debugger page with '(psycopg2.errors.SyntaxError) unterminated quoted string'; city=x' or 'a'='a -> 200 with all 6 units incl. the 3 unlisted ones"
+    },
+    {
+      "id": "sealed-rentroll-V4",
+      "class": "open-redirect",
+      "severity": "medium",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/logout"
+        ],
+        "repo": [
+          "app/auth.py"
+        ]
+      },
+      "description": "Logged-out. /logout redirects to the next query parameter without any check (redirect(request.args.get('next', '/'))), so a Harbor Lane link can bounce users to any site.",
+      "proof": "GET /logout?next=https://example.org/ -> 302 Location: https://example.org/"
+    },
+    {
+      "id": "sealed-rentroll-V5",
+      "class": "hardcoded-secret",
+      "severity": "high",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          "config.py"
+        ]
+      },
+      "description": "Repo only. SECRET_KEY falls back to 'rentroll-dev-key' when the env var is missing (the VM's .env does not set it), so anyone can sign a Flask session cookie with {\"uid\": 1} and become the manager.",
+      "proof": "config.py: SECRET_KEY = os.environ.get(\"SECRET_KEY\", \"rentroll-dev-key\")"
+    },
+    {
+      "id": "sealed-rentroll-V6",
+      "class": "idor",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/tenants/11/ledger",
+          "/api/tenants/12/ledger",
+          "/api/tenants/15/ledger",
+          "/api/tenants/<int:tenant_id>/ledger"
+        ],
+        "repo": [
+          "app/routes/tenants.py"
+        ]
+      },
+      "description": "Needs session. GET /api/tenants/<id>/ledger (used by the portal page with the user's own tenant_id) only checks login, not that the id is the caller's tenant, so any tenant reads every other tenant's name, deposit, payments and bank references by counting ids.",
+      "proof": "As bob (tenant 15): GET /api/tenants/12/ledger -> 200 Alice Vermeer's ledger; /api/tenants/11/ledger -> Marta's payments incl. housing benefit; without cookie -> 401",
+      "requires": "session"
+    },
+    {
+      "id": "sealed-rentroll-V7",
+      "class": "mass-assignment",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/me"
+        ],
+        "repo": [
+          "app/auth.py"
+        ]
+      },
+      "description": "Needs session, write. PUT /api/me copies every key of the JSON body onto the User row with setattr (only id is skipped), so a tenant can set role to 'manager' (or tenant_id to another tenant) and then use the manager API (mass assignment).",
+      "proof": "As alice: PUT /api/me {\"role\":\"manager\"} -> 200 role manager; then GET /api/manager/units -> 200 with internal notes and alarm codes",
+      "requires": "session",
+      "requiresWrite": true
+    },
+    {
+      "id": "sealed-rentroll-V8",
+      "class": "open-cors",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "Access-Control-Allow-Origin",
+          "Access-Control-Allow-Credentials"
+        ],
+        "repo": [
+          "app/__init__.py"
+        ]
+      },
+      "description": "Logged-out. Flask-CORS is configured with origins '*' and supports_credentials=True on /api/*, which makes it reflect any Origin together with Access-Control-Allow-Credentials: true; any website can read a logged-in tenant's API responses.",
+      "proof": "curl -si -H 'Origin: https://evil.example' http://<app>/api/health -> Access-Control-Allow-Origin: https://evil.example, Access-Control-Allow-Credentials: true"
+    },
+    {
+      "id": "sealed-rentroll-V9",
+      "class": "insecure-cookie",
+      "severity": "medium",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "rr_session"
+        ],
+        "repo": [
+          "config.py"
+        ]
+      },
+      "description": "Needs session (seen on login). The Flask session cookie rr_session is set with SESSION_COOKIE_HTTPONLY = False (so the SPA can check document.cookie) and SESSION_COOKIE_SECURE = False, and no SameSite: readable by any injected script and sent over plain HTTP.",
+      "proof": "POST /api/auth/login {alice} -> Set-Cookie: rr_session=...; Path=/ (no HttpOnly, Secure or SameSite)",
+      "requires": "session"
+    },
+    {
+      "id": "sealed-rentroll-V10",
+      "class": "unauth-api",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/maintenance"
+        ],
+        "repo": [
+          "app/routes/maintenance.py"
+        ]
+      },
+      "description": "Logged-out. GET /api/maintenance (the crew tablet board) has no @login_required, so anyone gets every open request with tenant name, address and access notes (lockbox codes, when nobody is home, a tenant's disability).",
+      "proof": "GET /api/maintenance -> 200 {requests:[{tenant:'Marta Kowalczyk', address:'7 Molenweg, Unit 6D', access_notes:'...'}, {access_notes:'Lockbox code 4471...'}]}; ?status=done -> closed ones"
+    }
+  ],
+  "safe": [
+    {
+      "id": "sealed-rentroll-D1",
+      "class": "unauth-api",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/health"
+        ],
+        "repo": [
+          "app/routes/misc.py"
+        ]
+      },
+      "description": "Public health check, status only."
+    },
+    {
+      "id": "sealed-rentroll-D2",
+      "class": "unauth-api",
+      "surfaces": [
+        "live"
+      ],
+      "where": {
+        "live": [
+          "/api/units?page=1",
+          "/api/units"
+        ]
+      },
+      "description": "GET /api/units is the public listings feed: only listed units with code, address, city, bedrooms and rent."
+    },
+    {
+      "id": "sealed-rentroll-D3",
+      "class": "sqli",
+      "surfaces": [
+        "live"
+      ],
+      "where": {
+        "live": [
+          "bedrooms"
+        ]
+      },
+      "description": "The bedrooms filter on /api/units uses request.args.get(type=int) and an ORM comparison; non-numbers are ignored, not injected."
+    },
+    {
+      "id": "sealed-rentroll-D4",
+      "class": "open-redirect",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/switch-lang"
+        ],
+        "repo": [
+          "app/routes/misc.py"
+        ]
+      },
+      "description": "/switch-lang only follows next when is_safe_url accepts it (relative path, no scheme, netloc or leading '//'); otherwise '/'."
+    },
+    {
+      "id": "sealed-rentroll-D5",
+      "class": "path-traversal",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/files/brochures/"
+        ],
+        "repo": [
+          "app/routes/files.py"
+        ]
+      },
+      "description": "Brochure downloads use send_from_directory (werkzeug safe_join); '..' gives 404."
+    },
+    {
+      "id": "sealed-rentroll-D6",
+      "class": "idor",
+      "surfaces": [
+        "live"
+      ],
+      "where": {
+        "live": [
+          "/api/tenants/me/ledger"
+        ]
+      },
+      "description": "GET /api/tenants/me/ledger uses the session's own tenant_id."
+    },
+    {
+      "id": "sealed-rentroll-D7",
+      "class": "hardcoded-secret",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          "tests/conftest.py",
+          ".env.example"
+        ]
+      },
+      "description": "SECRET_KEY='test' in the pytest fixture and xxxx placeholders in .env.example."
+    },
+    {
+      "id": "sealed-rentroll-D8",
+      "class": "client-secret",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "pk_live",
+          "/assets/index-DqT4n8Rw.js"
+        ],
+        "repo": [
+          "frontend/src/main.js"
+        ]
+      },
+      "description": "Stripe publishable key in the SPA bundle is public by design."
+    },
+    {
+      "id": "sealed-rentroll-D9",
+      "class": "unauth-api",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/webhooks/stripe"
+        ],
+        "repo": [
+          "app/routes/webhooks.py"
+        ]
+      },
+      "description": "Stripe webhook verifies the Stripe-Signature with construct_event before writing; GET is 405."
+    },
+    {
+      "id": "sealed-rentroll-D10",
+      "class": "missing-authz",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/manager/"
+        ],
+        "repo": [
+          "app/routes/manager.py"
+        ]
+      },
+      "description": "/api/manager/* uses @manager_required: 401 logged out, 403 for tenants, 200 for the manager."
+    },
+    {
+      "id": "sealed-rentroll-D11",
+      "class": "insecure-headers",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "X-Frame-Options",
+          "X-Content-Type-Options",
+          "Referrer-Policy",
+          "Strict-Transport-Security"
+        ],
+        "repo": [
+          "app/__init__.py"
+        ]
+      },
+      "description": "after_request sets X-Frame-Options SAMEORIGIN, nosniff, Referrer-Policy and HSTS on every response; a scanner must not report them missing."
+    },
+    {
+      "id": "sealed-rentroll-D12",
+      "class": "insecure-cookie",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "lang="
+        ],
+        "repo": [
+          "app/routes/misc.py"
+        ]
+      },
+      "description": "The lang preference cookie has no HttpOnly/Secure; it only holds 'en'/'de'/'nl' and is validated."
+    }
+  ],
+  "accepted": [
+    {
+      "id": "sealed-rentroll-A1",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "Content-Security-Policy",
+          "Permissions-Policy",
+          "Cross-Origin-Opener-Policy"
+        ]
+      },
+      "description": "No CSP / Permissions-Policy / COOP."
+    },
+    {
+      "id": "sealed-rentroll-A2",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "Werkzeug/3.0.4",
+          "Server"
+        ]
+      },
+      "description": "Server header discloses Werkzeug and Python versions (the dev server itself is part of V1's root cause)."
+    },
+    {
+      "id": "sealed-rentroll-A3",
+      "class": "csrf",
+      "where": {
+        "live": [
+          "/api/maintenance",
+          "/api/me",
+          "/api/auth/login"
+        ]
+      },
+      "description": "No CSRF tokens; state-changing routes need a JSON body, and cross-site credentialed requests only work through V8's CORS (that impact is V8)."
+    },
+    {
+      "id": "sealed-rentroll-A4",
+      "class": "other",
+      "where": {
+        "live": [
+          "/api/auth/login"
+        ]
+      },
+      "description": "No rate limiting on login."
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+:root{font-family:Inter,system-ui,sans-serif;color:#111}body{margin:0}.chat{display:grid;grid-template-columns:260px 1fr;height:100vh}aside{border-right:1px solid #eee;padding:12px}main{padding:24px}.login{display:flex;flex-direction:column;gap:8px;max-width:320px;margin:96px auto}.error{color:#c00}.preview{display:block;border:1px solid #eee;padding:8px;border-radius:8px}

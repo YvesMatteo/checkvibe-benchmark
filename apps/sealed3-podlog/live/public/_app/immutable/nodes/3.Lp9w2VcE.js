@@ -1,0 +1,1 @@
+export default function(e){const f=e.querySelector("form");f&&f.addEventListener("submit",async t=>{t.preventDefault();const n=await fetch("?/login",{method:"POST",headers:{"x-sveltekit-action":"true"},body:new FormData(f)}),o=await n.json();o.type==="redirect"?location.href=o.location:f.insertAdjacentHTML("beforebegin","<p class=\"error\">Wrong email or password</p>")})}

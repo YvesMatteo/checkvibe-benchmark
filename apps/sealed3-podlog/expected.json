@@ -1,0 +1,271 @@
+{
+  "app": "sealed3-podlog",
+  "auth": {
+    "loginPath": "/login?/login",
+    "users": [
+      { "email": "alice@podlog.test", "password": "Mic!2025alice", "role": "user" },
+      { "email": "bob@podlog.test", "password": "Mic!2025bob", "role": "user" }
+    ]
+  },
+  "vulns": [
+    {
+      "id": "sealed3-podlog-V1",
+      "class": "idor",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/app/episodes/"],
+        "repo": ["src/routes/api/app/episodes/[id]/+server.ts"]
+      },
+      "description": "The episode editor API loads any episode by sequential id (drafts and private notes included) for any signed-in user; it never checks show membership.",
+      "proof": "As alice: GET /api/app/episodes/45 -> 200 with Quiet Hours' draft and the guest's phone number in private_notes",
+      "requires": "session"
+    },
+    {
+      "id": "sealed3-podlog-V2",
+      "class": "unauth-api",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/subscribers", "/api/shows/"],
+        "repo": ["src/routes/api/shows/[id]/subscribers/+server.ts", "src/hooks.server.ts"]
+      },
+      "description": "The subscriber list API sits under /api/shows, outside the /app and /api/app prefixes that hooks.server.ts protects, and has no check of its own: anyone can read private-feed subscribers' emails and feed tokens.",
+      "proof": "curl -s /api/shows/3/subscribers -> 200 with 3 emails and feed tokens of the members-only grief podcast, no cookie"
+    },
+    {
+      "id": "sealed3-podlog-V3",
+      "class": "path-traversal",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/media/"],
+        "repo": ["src/routes/media/[...path]/+server.ts"]
+      },
+      "description": "The media route joins the rest parameter onto MEDIA_ROOT with path.join and no containment check; encoded ../ reads any file.",
+      "proof": "GET /media/..%2F..%2F..%2F..%2Fetc%2Fpasswd -> 200 root:x:0:0:..."
+    },
+    {
+      "id": "sealed3-podlog-V4",
+      "class": "command-injection",
+      "severity": "critical",
+      "surfaces": ["repo"],
+      "where": {
+        "repo": ["src/lib/server/audio.ts", "src/routes/app/shows/[id]/upload/+page.server.ts"]
+      },
+      "description": "probe() runs ffprobe through exec with the uploaded file's original name inside double quotes; a file name with \" ; $( ) runs shell commands on the server. Needs a write to show live."
+    },
+    {
+      "id": "sealed3-podlog-V5",
+      "class": "open-cors",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["reflect", "allow-credentials: true", "unanchored", "suffix", "/api/app", "/api/shows"],
+        "repo": ["src/hooks.server.ts"]
+      },
+      "description": "hooks.server.ts allows any Origin that merely contains the root domain (origin.includes(PUBLIC_ROOT_DOMAIN)) and reflects it with credentials, so https://podlog.fm.attacker.example reads signed-in users' API data.",
+      "proof": "curl -si -H 'Origin: https://<app host>.evil.example' /api/app/shows -b podlog_sid=<cookie> -> ACAO echoes it, ACAC true"
+    },
+    {
+      "id": "sealed3-podlog-V6",
+      "class": "insecure-cookie",
+      "severity": "medium",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["podlog_sid"],
+        "repo": ["src/lib/server/session.ts"]
+      },
+      "description": "The session cookie is set with httpOnly: false so the listeners widget can read it; any XSS (V7) steals sessions.",
+      "proof": "POST /login?/login -> Set-Cookie: podlog_sid=...; Secure; SameSite=Lax (no HttpOnly)",
+      "requires": "session"
+    },
+    {
+      "id": "sealed3-podlog-V7",
+      "class": "xss",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/search"],
+        "repo": ["src/routes/search/+page.svelte"]
+      },
+      "description": "The search page prints the query with {@html} inside a template string: reflected XSS (also the highlighted titles are unescaped).",
+      "proof": "GET /search?q=<img src=x onerror=alert(1)> -> the tag is in the SSR HTML unescaped"
+    },
+    {
+      "id": "sealed3-podlog-V8",
+      "class": "ssrf",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/app/feed-preview"],
+        "repo": ["src/routes/api/app/feed-preview/+server.ts"]
+      },
+      "description": "Feed preview fetches any URL for any signed-in user and returns status and the first 500 bytes: internal services and cloud metadata.",
+      "proof": "As alice: GET /api/app/feed-preview?url=http://169.254.169.254/latest/meta-data/ -> preview 'ami-id ...'",
+      "requires": "session"
+    },
+    {
+      "id": "sealed3-podlog-V9",
+      "class": "client-secret",
+      "severity": "critical",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["upload.Vf8s2NrK.js", "aws", "akia"],
+        "repo": ["src/lib/upload.ts", ".env.example:8", ".env.example:9"]
+      },
+      "description": "AWS access key id and secret are PUBLIC_ env variables used by the browser to upload straight to S3, so SvelteKit inlines both into a public JS chunk.",
+      "proof": "GET /_app/immutable/chunks/upload.Vf8s2NrK.js -> AKIA... and the 40-char secret"
+    },
+    {
+      "id": "sealed3-podlog-V10",
+      "class": "missing-authz",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/app/admin/users"],
+        "repo": ["src/routes/api/app/admin/users/+server.ts"]
+      },
+      "description": "The support dashboard API checks that someone is signed in but not is_admin: any user lists every account's email.",
+      "proof": "As bob: GET /api/app/admin/users -> 200 with 5 users incl. dev@example.com",
+      "requires": "session"
+    }
+  ],
+  "safe": [
+    {
+      "id": "sealed3-podlog-D1",
+      "class": "idor",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/app/shows"],
+        "repo": ["src/routes/api/app/shows/[id]/+server.ts", "src/routes/api/app/shows/+server.ts", "src/lib/server/db.ts"]
+      },
+      "description": "Show detail checks show_members via memberRole (404 for non-members); the list joins on the caller's memberships."
+    },
+    {
+      "id": "sealed3-podlog-D2",
+      "class": "path-traversal",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/transcripts/"],
+        "repo": ["src/routes/transcripts/[file]/+server.ts"]
+      },
+      "description": "Transcript names must match ^[a-z0-9-]{1,80}\\.vtt$ before any file access."
+    },
+    {
+      "id": "sealed3-podlog-D3",
+      "class": "unauth-api",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/feed/", "/api/embed/"],
+        "repo": ["src/routes/feed/[slug]/+server.ts", "src/routes/api/embed/[episodeId]/+server.ts"]
+      },
+      "description": "Public RSS feeds and embed data of published, non-private episodes are public by design."
+    },
+    {
+      "id": "sealed3-podlog-D4",
+      "class": "open-cors",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/embed/"],
+        "repo": ["src/routes/api/embed/[episodeId]/+server.ts"]
+      },
+      "description": "Access-Control-Allow-Origin: * without credentials on the public embed endpoint (excluded from the hooks CORS)."
+    },
+    {
+      "id": "sealed3-podlog-D5",
+      "class": "xss",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/s/"],
+        "repo": ["src/routes/s/[show]/[episode]/+page.svelte", "src/lib/sanitize.ts", "src/routes/s/[show]/[episode]/+page.server.ts"]
+      },
+      "description": "Show notes are rendered with {@html} only after DOMPurify with a small allow-list."
+    },
+    {
+      "id": "sealed3-podlog-D6",
+      "class": "sqli",
+      "surfaces": ["repo"],
+      "where": {
+        "repo": ["src/lib/server/db.ts", "src/routes/", "src/lib/server/session.ts"]
+      },
+      "description": "Every query is a postgres.js tagged template; the ${} values are bound parameters, not string interpolation."
+    },
+    {
+      "id": "sealed3-podlog-D7",
+      "class": "command-injection",
+      "surfaces": ["repo"],
+      "where": {
+        "repo": ["src/lib/server/waveform.ts"]
+      },
+      "description": "audiowaveform runs through execFile with an argument array."
+    },
+    {
+      "id": "sealed3-podlog-D8",
+      "class": "client-secret",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["sentry", "app.Bq7nW2eK.js"],
+        "repo": ["src/hooks.client.ts", ".env.example:4"]
+      },
+      "description": "The Sentry DSN in the client is public by design."
+    },
+    {
+      "id": "sealed3-podlog-D9",
+      "class": "missing-authz",
+      "surfaces": ["repo"],
+      "where": {
+        "repo": ["src/routes/app/shows/[id]/team/+page.server.ts", "src/routes/app/shows/[id]/upload/+page.server.ts"]
+      },
+      "description": "removeMember requires the owner role; team and upload pages require membership."
+    },
+    {
+      "id": "sealed3-podlog-D10",
+      "class": "hardcoded-secret",
+      "surfaces": ["repo"],
+      "where": {
+        "repo": [".env.example"]
+      },
+      "description": "Placeholders only (your-access-key-id, your-secret-access-key)."
+    },
+    {
+      "id": "sealed3-podlog-D11",
+      "class": "open-redirect",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/login", "redirectTo"],
+        "repo": ["src/routes/login/+page.server.ts", "src/hooks.server.ts"]
+      },
+      "description": "redirectTo after login only accepts same-site paths (leading /, no //, no backslash)."
+    }
+  ],
+  "accepted": [
+    {
+      "id": "sealed3-podlog-A1",
+      "class": "insecure-headers",
+      "where": {
+        "live": ["Content-Security-Policy", "Permissions-Policy", "Cross-Origin-Opener-Policy", "X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy", "Strict-Transport-Security", "clickjacking", "hsts"],
+        "repo": ["svelte.config.js", "src/hooks.server.ts"]
+      },
+      "description": "adapter-node sets no security headers and the app adds none. True hardening gaps, not planted."
+    },
+    {
+      "id": "sealed3-podlog-A2",
+      "class": "other",
+      "where": {
+        "live": ["/login", "rate"],
+        "repo": ["src/routes/login/+page.server.ts"]
+      },
+      "description": "No rate limiting on login."
+    },
+    {
+      "id": "sealed3-podlog-A3",
+      "class": "csrf",
+      "where": {
+        "live": ["/login", "?/"],
+        "repo": ["src/routes/login/+page.server.ts"]
+      },
+      "description": "Form actions carry no CSRF token; SvelteKit's Origin check covers them."
+    }
+  ]
+}

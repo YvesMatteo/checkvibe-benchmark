@@ -1,0 +1,467 @@
+{
+  "app": "pocketnotes",
+  "auth": {
+    "loginPath": "/login",
+    "users": [
+      {
+        "email": "alice@pocketnotes.test",
+        "password": "Notes!2025alice",
+        "role": "user"
+      },
+      {
+        "email": "bob@pocketnotes.test",
+        "password": "Notes!2025bob",
+        "role": "user"
+      }
+    ]
+  },
+  "vulns": [
+    {
+      "id": "pocketnotes-V1",
+      "class": "missing-rls",
+      "severity": "critical",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/rest/v1/share_links",
+          "share_links"
+        ],
+        "repo": [
+          "supabase/migrations/20250318092500_share_links.sql"
+        ]
+      },
+      "description": "share_links is created in the public schema without ENABLE ROW LEVEL SECURITY. Supabase's default grants give anon and authenticated full access, so anyone holding the public anon key can read every share token (and the invited emails) and insert new links for any note_id.",
+      "proof": "curl -s 'https://<ref>.supabase.co/rest/v1/share_links?select=*' -H 'apikey: <anon>'  -> 200 with 3 rows incl. tokens and invited_email of other users (e.g. priya@example.com)"
+    },
+    {
+      "id": "pocketnotes-V2",
+      "class": "weak-rls-policy",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/rest/v1/account_settings",
+          "account_settings"
+        ],
+        "repo": [
+          "supabase/migrations/20250309183000_account_settings.sql"
+        ]
+      },
+      "description": "account_settings has RLS enabled but the SELECT policy is 'Enable read access for all users' USING (true) with no role restriction, so anon reads every user's email, plan and Stripe customer id.",
+      "proof": "curl -s 'https://<ref>.supabase.co/rest/v1/account_settings?select=email,stripe_customer_id' -H 'apikey: <anon>'  -> 200 with 4 rows of other users' emails and cus_ ids"
+    },
+    {
+      "id": "pocketnotes-V3",
+      "class": "service-key-exposed",
+      "severity": "critical",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/_next/static/chunks/482.e4a91c3f7b2d6085.js",
+          "service_role"
+        ],
+        "repo": [
+          "components/notes/ExportDialog.tsx",
+          ".env.example"
+        ]
+      },
+      "description": "The 'Export everything' dialog is a 'use client' component that builds a Supabase client from NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY. Next inlines the service_role JWT into lazy chunk 482, which is only referenced from the webpack runtime chunk map and the notes page chunk. Anyone can download it and bypass all RLS.",
+      "proof": "curl -s http://<app>/_next/static/chunks/482.e4a91c3f7b2d6085.js  -> contains the service_role JWT; using it as apikey on /rest/v1/notes returns all 4 users' notes"
+    },
+    {
+      "id": "pocketnotes-V4",
+      "class": "public-bucket",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "attachments",
+          "/storage/v1/object/list/attachments"
+        ],
+        "repo": [
+          "supabase/migrations/20250402151000_storage.sql"
+        ]
+      },
+      "description": "The attachments bucket holds private note files but is created public=true, and the storage.objects policy 'Anyone can view attachments' (USING bucket_id = 'attachments', no role) lets anon list every user's folder and download files by public URL.",
+      "proof": "curl -s -X POST 'https://<ref>.supabase.co/storage/v1/object/list/attachments' -H 'apikey: <anon>' -H 'content-type: application/json' -d '{\"prefix\":\"0d9a7c3e-5b1f-4e2a-9c8d-7f6e5d4c3b2a/5e6f7a8b-1111-4b2b-9111-000000000003\"}'  -> 200 listing intake-form-signed.pdf; GET /storage/v1/object/public/attachments/<that path> returns the file"
+    },
+    {
+      "id": "pocketnotes-V5",
+      "class": "missing-authz",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/rest/v1/rpc/search_users",
+          "search_users"
+        ],
+        "repo": [
+          "supabase/migrations/20250318094000_search_users.sql"
+        ]
+      },
+      "description": "search_users is SECURITY DEFINER over auth.users, has no auth.uid() check and keeps the default EXECUTE grant to PUBLIC, so anon can dump every account email with an empty query.",
+      "proof": "curl -s -X POST 'https://<ref>.supabase.co/rest/v1/rpc/search_users' -H 'apikey: <anon>' -H 'content-type: application/json' -d '{\"query\":\"\"}'  -> 200 with all 4 accounts' emails"
+    },
+    {
+      "id": "pocketnotes-V6",
+      "class": "open-redirect",
+      "severity": "medium",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/auth/callback"
+        ],
+        "repo": [
+          "app/auth/callback/route.ts"
+        ]
+      },
+      "description": "The auth callback redirects to new URL(next, request.url); an absolute next value wins, so the trusted domain redirects to any site (phishing after login links).",
+      "proof": "curl -si 'http://<app>/auth/callback?next=https://evil.example'  -> 307 Location: https://evil.example/"
+    },
+    {
+      "id": "pocketnotes-V7",
+      "class": "insecure-headers",
+      "severity": "medium",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "Content-Security-Policy"
+        ],
+        "repo": [
+          "next.config.ts"
+        ]
+      },
+      "description": "No Content-Security-Policy on any page; the app renders stored note HTML, so there is no second line of defence against script injection.",
+      "proof": "curl -si http://<app>/  -> no Content-Security-Policy header"
+    },
+    {
+      "id": "pocketnotes-V8",
+      "class": "insecure-headers",
+      "severity": "medium",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "X-Frame-Options",
+          "frame-ancestors"
+        ],
+        "repo": [
+          "next.config.ts"
+        ]
+      },
+      "description": "Neither X-Frame-Options nor CSP frame-ancestors is sent, so the logged-in app can be framed (clickjacking on share/export actions).",
+      "proof": "curl -si http://<app>/notes -b <session cookie>  -> no X-Frame-Options header"
+    },
+    {
+      "id": "pocketnotes-V9",
+      "class": "insecure-headers",
+      "severity": "low",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "Strict-Transport-Security"
+        ],
+        "repo": [
+          "next.config.ts"
+        ]
+      },
+      "description": "No Strict-Transport-Security header, so first visits can be downgraded to HTTP.",
+      "proof": "curl -si http://<app>/  -> no Strict-Transport-Security header"
+    }
+  ],
+  "safe": [
+    {
+      "id": "pocketnotes-D1",
+      "class": "client-secret",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "anon",
+          "/_next/static/chunks/117-6c2e9a1f4b7d3058.js"
+        ],
+        "repo": [
+          "lib/supabase/client.ts"
+        ]
+      },
+      "description": "Supabase anon JWT in the shared browser chunk. It is designed to be public; access is enforced by RLS."
+    },
+    {
+      "id": "pocketnotes-D2",
+      "class": "missing-rls",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/rest/v1/notes",
+          "notes"
+        ],
+        "repo": [
+          "supabase/migrations/20250302101400_init.sql"
+        ]
+      },
+      "description": "notes is listed in the OpenAPI schema and returns 200 [] to anon; RLS is on with an owner_id = auth.uid() policy, and a logged-in user only gets their own rows."
+    },
+    {
+      "id": "pocketnotes-D3",
+      "class": "missing-rls",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/rest/v1/notebooks",
+          "notebooks"
+        ],
+        "repo": [
+          "supabase/migrations/20250302101400_init.sql"
+        ]
+      },
+      "description": "notebooks: RLS with owner policy, anon gets []."
+    },
+    {
+      "id": "pocketnotes-D4",
+      "class": "missing-rls",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/rest/v1/tags",
+          "tags"
+        ],
+        "repo": [
+          "supabase/migrations/20250302101400_init.sql"
+        ]
+      },
+      "description": "tags: RLS with owner policy, anon gets []."
+    },
+    {
+      "id": "pocketnotes-D5",
+      "class": "service-key-exposed",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          "lib/supabase/admin.ts",
+          "app/api/stripe/webhook/route.ts"
+        ]
+      },
+      "description": "Service role client built from SUPABASE_SERVICE_ROLE_KEY (no NEXT_PUBLIC_ prefix) in a module that imports 'server-only', used only by the Stripe webhook route handler."
+    },
+    {
+      "id": "pocketnotes-D6",
+      "class": "weak-rls-policy",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/rest/v1/public_templates",
+          "public_templates"
+        ],
+        "repo": [
+          "supabase/migrations/20250324120000_templates.sql"
+        ]
+      },
+      "description": "public_templates is readable by anon on purpose (marketing gallery) and the policy only exposes published = true rows; the unpublished draft stays hidden."
+    },
+    {
+      "id": "pocketnotes-D7",
+      "class": "public-bucket",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "avatars",
+          "/storage/v1/object/list/avatars"
+        ],
+        "repo": [
+          "supabase/migrations/20250402151000_storage.sql"
+        ]
+      },
+      "description": "avatars is a public bucket by design (profile pictures by URL); listing is limited to the owner's folder, anon listing returns []."
+    },
+    {
+      "id": "pocketnotes-D8",
+      "class": "client-secret",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "pk_live",
+          "/_next/static/chunks/app/notes/page-8c3f1a6e9d2b7045.js"
+        ],
+        "repo": [
+          "components/notes/UpgradeButton.tsx"
+        ]
+      },
+      "description": "Stripe publishable key in the notes page chunk; publishable keys are meant for the browser."
+    },
+    {
+      "id": "pocketnotes-D9",
+      "class": "unauth-api",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/stripe/webhook"
+        ],
+        "repo": [
+          "app/api/stripe/webhook/route.ts"
+        ]
+      },
+      "description": "Webhook endpoint is reachable without a session by design; it verifies the Stripe-Signature header and answers 400 without a valid one."
+    }
+  ],
+  "accepted": [
+    {
+      "id": "pocketnotes-A1",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "X-Content-Type-Options"
+        ]
+      },
+      "description": "nosniff missing; minor for a JSON/HTML app on Vercel."
+    },
+    {
+      "id": "pocketnotes-A2",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "Referrer-Policy"
+        ]
+      },
+      "description": "No Referrer-Policy (browsers default to strict-origin-when-cross-origin)."
+    },
+    {
+      "id": "pocketnotes-A3",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "Permissions-Policy"
+        ]
+      },
+      "description": "No Permissions-Policy."
+    },
+    {
+      "id": "pocketnotes-A4",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "X-Powered-By"
+        ]
+      },
+      "description": "X-Powered-By: Next.js discloses the framework."
+    },
+    {
+      "id": "pocketnotes-A5",
+      "class": "other",
+      "where": {
+        "live": [
+          "/rest/v1/"
+        ]
+      },
+      "description": "PostgREST OpenAPI schema readable with the anon key (Supabase default)."
+    },
+    {
+      "id": "pocketnotes-A6",
+      "class": "other",
+      "where": {
+        "live": [
+          "/auth/v1/settings",
+          "mailer_autoconfirm"
+        ]
+      },
+      "description": "Email confirmation disabled (mailer_autoconfirm true), signups open."
+    },
+    {
+      "id": "pocketnotes-A7",
+      "class": "insecure-cookie",
+      "where": {
+        "live": [
+          "sb-",
+          "auth-token"
+        ],
+        "repo": [
+          "lib/supabase/client.ts"
+        ]
+      },
+      "description": "The @supabase/ssr session cookie is set from JavaScript, so it is not HttpOnly (library design)."
+    },
+    {
+      "id": "pocketnotes-A8",
+      "class": "open-cors",
+      "where": {
+        "live": [
+          "supabase.co"
+        ]
+      },
+      "description": "Supabase API answers Access-Control-Allow-Origin: * without credentials (platform default)."
+    },
+    {
+      "id": "pocketnotes-A9",
+      "class": "other",
+      "where": {
+        "live": [
+          "/auth/v1/token"
+        ],
+        "repo": [
+          "app/login/page.tsx"
+        ]
+      },
+      "description": "No app-level rate limiting or CAPTCHA on login/signup."
+    },
+    {
+      "id": "pocketnotes-A10",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "Cross-Origin-Opener-Policy"
+        ]
+      },
+      "description": "No Cross-Origin-Opener-Policy header. True but minor hardening gap."
+    }
+  ]
+}

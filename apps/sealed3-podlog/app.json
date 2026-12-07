@@ -1,0 +1,1 @@
+{ "name": "sealed3-podlog", "stack": "SvelteKit 2 (adapter-node) + Postgres via postgres.js, cookie sessions in a sessions table, S3 for audio", "description": "Podcast hosting: shows, episodes, RSS feeds, private subscriber feeds, team members.", "supabase": false }

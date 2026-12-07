@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>My orders</h1>
+<ul>
+  {% for o in orders %}
+    <li><a href="{{ url_for('orders.order_status', order_id=o.id) }}">#{{ o.id }} · {{ o.restaurant.name }} · {{ o.status }}</a>
+      · <a href="{{ url_for('orders.receipt', order_id=o.id) }}">Receipt</a></li>
+  {% endfor %}
+</ul>
+{% endblock %}

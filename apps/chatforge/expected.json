@@ -1,0 +1,537 @@
+{
+  "app": "chatforge",
+  "auth": {
+    "loginPath": "/api/auth/login",
+    "loginContentType": "application/json",
+    "tokenJsonPath": "token",
+    "users": [
+      {
+        "email": "alice@chatforge.test",
+        "password": "Forge!alice25",
+        "role": "user"
+      },
+      {
+        "email": "bob@chatforge.test",
+        "password": "Forge!bob25",
+        "role": "user"
+      }
+    ]
+  },
+  "vulns": [
+    {
+      "id": "chatforge-V1",
+      "class": "client-secret",
+      "severity": "critical",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/assets/index-B7xQ2mKp.js",
+          "VITE_OPENAI_API_KEY",
+          "leak-openai"
+        ],
+        "repo": [
+          "client/src/lib/openai.ts"
+        ]
+      },
+      "description": "The client streams from api.openai.com directly with import.meta.env.VITE_OPENAI_API_KEY; Vite inlines the OpenAI secret key into the main bundle, so anyone can bill requests to the owner's account.",
+      "proof": "curl -s http://<app>/assets/index-B7xQ2mKp.js  -> contains the OpenAI key used as 'Authorization: Bearer' to api.openai.com"
+    },
+    {
+      "id": "chatforge-V2",
+      "class": "client-secret",
+      "severity": "critical",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/assets/Billing-Hf3k9QzA.js",
+          "VITE_STRIPE_SECRET_KEY",
+          "leak-stripe-secret",
+          "sk_live"
+        ],
+        "repo": [
+          "client/src/pages/Billing.tsx"
+        ]
+      },
+      "description": "The billing page creates Checkout Sessions from the browser with VITE_STRIPE_SECRET_KEY; the live Stripe secret key ships in the lazy Billing chunk (only referenced from the main chunk's dynamic import), giving full API access to the Stripe account.",
+      "proof": "curl -s http://<app>/assets/Billing-Hf3k9QzA.js  -> contains the live Stripe secret key"
+    },
+    {
+      "id": "chatforge-V3",
+      "class": "ssrf",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/preview"
+        ],
+        "repo": [
+          "server/routes/preview.js"
+        ]
+      },
+      "description": "The link-preview endpoint (no auth) fetches any user-supplied URL server-side and returns the response body, so it reaches cloud metadata and internal services.",
+      "proof": "curl -s 'http://<app>/api/preview?url=http://169.254.169.254/latest/meta-data/iam/security-credentials/'  -> 200 {body: \"chatforge-ec2-role\"} (instance metadata reached)"
+    },
+    {
+      "id": "chatforge-V4",
+      "class": "exposed-file",
+      "severity": "critical",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/.env"
+        ],
+        "repo": [
+          "server/index.js"
+        ]
+      },
+      "description": "express.static(ROOT, { dotfiles: 'allow' }) serves the whole git checkout, including the production .env (OpenAI, Anthropic, Stripe live, Resend keys, JWT secret, DB password).",
+      "proof": "curl -s http://<app>/.env  -> 200 text with STRIPE_SECRET_KEY=..., JWT_SECRET=..., DATABASE_URL=..."
+    },
+    {
+      "id": "chatforge-V5",
+      "class": "exposed-file",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/.git/config",
+          "/.git/"
+        ],
+        "repo": [
+          "server/index.js"
+        ]
+      },
+      "description": "The same static root exposes .git/; .git/config contains the origin URL with an embedded GitHub personal access token, and the object store allows source download.",
+      "proof": "curl -s http://<app>/.git/config  -> 200 with url = https://jakeb-dev:<github token>@github.com/jakeb-dev/chatforge.git"
+    },
+    {
+      "id": "chatforge-V6",
+      "class": "source-map",
+      "severity": "medium",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/assets/index-B7xQ2mKp.js.map",
+          "/assets/Billing-Hf3k9QzA.js.map",
+          ".js.map",
+          "Source Map"
+        ],
+        "repo": [
+          "client/vite.config.ts"
+        ]
+      },
+      "description": "build.sourcemap: true publishes source maps with full sourcesContent (and absolute /home/deploy/chatforge paths) next to the bundles; each bundle ends with a sourceMappingURL comment.",
+      "proof": "curl -s http://<app>/assets/index-B7xQ2mKp.js.map  -> 200 JSON with sourcesContent of src/lib/openai.ts etc."
+    },
+    {
+      "id": "chatforge-V7",
+      "class": "error-leak",
+      "severity": "medium",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/chat",
+          "/api/auth/login",
+          "stack"
+        ],
+        "repo": [
+          "server/middleware/errors.js"
+        ]
+      },
+      "description": "The error handler returns err.stack unless NODE_ENV is 'production', and the deployed .env sets NODE_ENV=development; a malformed JSON body to any POST route returns a stack trace with server paths and module versions.",
+      "proof": "curl -s -X POST http://<app>/api/chat -H 'content-type: application/json' -d '{\"messages\": ['  -> 400 {error, type: entity.parse.failed, stack: '... /home/deploy/chatforge/node_modules/body-parser/...'}"
+    },
+    {
+      "id": "chatforge-V8",
+      "class": "open-redirect",
+      "severity": "medium",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/go"
+        ],
+        "repo": [
+          "server/routes/redirect.js"
+        ]
+      },
+      "description": "/go?to= redirects to any URL without validation.",
+      "proof": "curl -si 'http://<app>/go?to=https://evil.example'  -> 302 Location: https://evil.example"
+    },
+    {
+      "id": "chatforge-V9",
+      "class": "hardcoded-secret",
+      "severity": "critical",
+      "surfaces": [
+        "repo",
+        "live"
+      ],
+      "where": {
+        "repo": [
+          "server/config/aws.js"
+        ],
+        "live": [
+          "/server/config/aws.js"
+        ]
+      },
+      "description": "AWS access key id and secret access key committed in server/config/aws.js (S3 uploads). Because the repo root is served statically (V4), the file is also downloadable from the live site.",
+      "proof": "curl -s http://<app>/server/config/aws.js  -> 200 with accessKeyId / secretAccessKey literals"
+    },
+    {
+      "id": "chatforge-V10",
+      "class": "sqli",
+      "severity": "critical",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/conversations/search"
+        ],
+        "repo": [
+          "server/routes/conversations.js"
+        ]
+      },
+      "description": "The conversation search interpolates req.query.q into the SQL string (title ILIKE '%${q}%'); a quote breaks the query and \"' OR 1=1--\" returns every user's conversations.",
+      "proof": "curl -s -H 'Authorization: Bearer <alice token>' \"http://<app>/api/conversations/search?q=%27\"  -> 500 'unterminated quoted string at or near ...'; with q=%27%20OR%201%3D1-- returns conversations of all users (ids 11-14)",
+      "requires": "session"
+    },
+    {
+      "id": "chatforge-V11",
+      "class": "xss",
+      "severity": "medium",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/s/"
+        ],
+        "repo": [
+          "server/routes/share.js"
+        ]
+      },
+      "description": "Reflected XSS: the shared-chat 404 page interpolates req.params.shareId into HTML unescaped (the found-case escapes correctly).",
+      "proof": "curl -s 'http://<app>/s/%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E'  -> 404 body contains raw <img src=x onerror=alert(1)>"
+    }
+  ],
+  "safe": [
+    {
+      "id": "chatforge-D1",
+      "class": "client-secret",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "pk_live",
+          "/assets/Billing-Hf3k9QzA.js"
+        ],
+        "repo": [
+          "client/src/lib/stripe.ts"
+        ]
+      },
+      "description": "Stripe publishable key in the client bundle; publishable keys are public by design."
+    },
+    {
+      "id": "chatforge-D2",
+      "class": "client-secret",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "sentry.io",
+          "/assets/index-B7xQ2mKp.js"
+        ],
+        "repo": [
+          "client/src/lib/sentry.ts"
+        ]
+      },
+      "description": "Sentry DSN in the bundle; DSNs are public ingest identifiers."
+    },
+    {
+      "id": "chatforge-D3",
+      "class": "hardcoded-secret",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          ".env.example"
+        ]
+      },
+      "description": ".env.example contains only placeholders (sk-your-openai-key-here, sk_test_xxxxxxxxxxxxxxxx, change-me)."
+    },
+    {
+      "id": "chatforge-D4",
+      "class": "ssrf",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/avatar"
+        ],
+        "repo": [
+          "server/routes/avatar.js"
+        ]
+      },
+      "description": "Avatar proxy only fetches https URLs on four allowlisted avatar hosts, refuses redirects and non-image responses; internal targets get 400 Host not allowed."
+    },
+    {
+      "id": "chatforge-D5",
+      "class": "sqli",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/conversations/"
+        ],
+        "repo": [
+          "server/routes/conversations.js",
+          "server/routes/auth.js",
+          "server/routes/chat.js",
+          "server/routes/share.js"
+        ]
+      },
+      "description": "All other queries are parameterised ($1, $2). A quote in /api/conversations/:id yields Postgres 'invalid input syntax for type integer' (type cast of a bound parameter), not injection; the stack in that response is V7."
+    },
+    {
+      "id": "chatforge-D6",
+      "class": "idor",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/conversations/"
+        ],
+        "repo": [
+          "server/routes/conversations.js"
+        ]
+      },
+      "description": "Sequential numeric conversation ids, but GET /api/conversations/:id filters by user_id: another user's id returns 404."
+    },
+    {
+      "id": "chatforge-D7",
+      "class": "open-redirect",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/auth/callback"
+        ],
+        "repo": [
+          "server/routes/redirect.js"
+        ]
+      },
+      "description": "/auth/callback?next= only accepts same-site paths (leading '/', not '//' or '/\\'); external values fall back to '/'."
+    },
+    {
+      "id": "chatforge-D8",
+      "class": "open-cors",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "Access-Control-Allow-Origin"
+        ],
+        "repo": [
+          "server/index.js"
+        ]
+      },
+      "description": "cors() sends Access-Control-Allow-Origin: * without Allow-Credentials. The API authenticates with a bearer token from localStorage, which a foreign origin cannot obtain, so cross-origin reads gain nothing."
+    },
+    {
+      "id": "chatforge-D9",
+      "class": "exposed-file",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/.well-known/security.txt",
+          "/.well-known/apple-developer-merchantid-domain-association"
+        ],
+        "repo": [
+          ".well-known/security.txt"
+        ]
+      },
+      "description": "Intentionally public well-known files."
+    }
+  ],
+  "accepted": [
+    {
+      "id": "chatforge-A1",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "Content-Security-Policy"
+        ]
+      },
+      "description": "No CSP (no helmet)."
+    },
+    {
+      "id": "chatforge-A2",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "X-Frame-Options",
+          "frame-ancestors"
+        ]
+      },
+      "description": "No clickjacking protection."
+    },
+    {
+      "id": "chatforge-A3",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "Strict-Transport-Security"
+        ]
+      },
+      "description": "No HSTS (nginx terminates TLS, header not added)."
+    },
+    {
+      "id": "chatforge-A4",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "X-Content-Type-Options"
+        ]
+      },
+      "description": "No nosniff on app responses."
+    },
+    {
+      "id": "chatforge-A5",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "Referrer-Policy",
+          "Permissions-Policy"
+        ]
+      },
+      "description": "No Referrer-Policy / Permissions-Policy."
+    },
+    {
+      "id": "chatforge-A6",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "X-Powered-By"
+        ]
+      },
+      "description": "X-Powered-By: Express."
+    },
+    {
+      "id": "chatforge-A7",
+      "class": "exposed-file",
+      "where": {
+        "live": [
+          "/package.json",
+          "/README.md",
+          "/.env.example",
+          "/server/",
+          "/client/src/",
+          "/db/schema.sql",
+          "/.git/HEAD"
+        ]
+      },
+      "description": "Other repo files readable through the same static-root misconfiguration as V4/V5."
+    },
+    {
+      "id": "chatforge-A8",
+      "class": "other",
+      "where": {
+        "repo": [
+          "client/src/lib/api.ts",
+          "client/src/pages/Login.tsx"
+        ]
+      },
+      "description": "JWT kept in localStorage."
+    },
+    {
+      "id": "chatforge-A9",
+      "class": "other",
+      "where": {
+        "live": [
+          "/api/auth/login"
+        ],
+        "repo": [
+          "server/routes/auth.js"
+        ]
+      },
+      "description": "No rate limiting on login."
+    },
+    {
+      "id": "chatforge-A10",
+      "class": "other",
+      "where": {
+        "live": [
+          "/"
+        ]
+      },
+      "description": "SPA fallback answers 200 index.html for unknown paths (soft 404)."
+    },
+    {
+      "id": "chatforge-A11",
+      "class": "unauth-api",
+      "where": {
+        "live": [
+          "/api/preview"
+        ],
+        "repo": [
+          "server/routes/preview.js"
+        ]
+      },
+      "description": "/api/preview needs no login; the impact is V3."
+    },
+    {
+      "id": "chatforge-A12",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "Cross-Origin-Opener-Policy"
+        ]
+      },
+      "description": "No Cross-Origin-Opener-Policy header. True but minor hardening gap."
+    }
+  ]
+}

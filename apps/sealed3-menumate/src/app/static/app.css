@@ -1,0 +1,5 @@
+body { font-family: system-ui, sans-serif; margin: 0; color: #1f2937; }
+header { display: flex; gap: 1rem; padding: 1rem 1.5rem; border-bottom: 1px solid #e5e7eb; }
+main { max-width: 40rem; margin: 0 auto; padding: 1.5rem; }
+.item img { width: 100%; border-radius: .5rem; }
+.flash { background: #eff6ff; padding: .5rem 1rem; }

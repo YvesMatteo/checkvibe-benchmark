@@ -1,0 +1,516 @@
+{
+  "app": "holdout-tasklane",
+  "auth": {
+    "loginPath": "/login",
+    "users": [
+      {
+        "email": "alice@tasklane.test",
+        "password": "Lanes#2025a",
+        "role": "user"
+      },
+      {
+        "email": "bob@tasklane.test",
+        "password": "Lanes#2025b",
+        "role": "user"
+      }
+    ]
+  },
+  "vulns": [
+    {
+      "id": "holdout-tasklane-V1",
+      "class": "sqli",
+      "severity": "critical",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/public/roadmap/acme/search",
+          "/api/public/roadmap/[slug]/search"
+        ],
+        "repo": [
+          "src/routes/api/public/roadmap/[slug]/search/+server.ts"
+        ]
+      },
+      "description": "The public roadmap search binds the slug as $1 but interpolates q straight into ILIKE '%${q}%'. Unauthenticated; the catch block returns the raw pg error message, and q=' or 1=1 -- returns every workspace's private tasks.",
+      "proof": "curl -s \"http://<app>/api/public/roadmap/acme/search?q=%27\"  -> 500 {error: 'unterminated quoted string at or near ...'}; q=%27%20or%201%3D1%20--%20 -> 200 with tasks 103-110 (private, other workspaces)"
+    },
+    {
+      "id": "holdout-tasklane-V2",
+      "class": "client-secret",
+      "severity": "critical",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "ai.BqT4nW8e.js",
+          "PUBLIC_OPENAI_API_KEY",
+          "leak-openai"
+        ],
+        "repo": [
+          "src/lib/ai.ts",
+          "PUBLIC_OPENAI_API_KEY"
+        ]
+      },
+      "description": "The 'break this task down' feature calls OpenAI from the browser with PUBLIC_OPENAI_API_KEY from $env/static/public, so SvelteKit inlines the secret key into a client chunk. Only reachable two imports deep (app.js -> nodes/3 -> chunks/ai), not from the landing page's preloads.",
+      "proof": "curl -s http://<app>/_app/immutable/entry/app.C7mR2pLw.js lists nodes/3.Rj9Pd1Xa.js, which imports chunks/ai.BqT4nW8e.js containing const p=\"sk-proj-...\""
+    },
+    {
+      "id": "holdout-tasklane-V3",
+      "class": "exposed-file",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/exports/users-2025-02.csv",
+          "users-2025-02.csv"
+        ],
+        "repo": [
+          "static/exports/users-2025-02.csv"
+        ]
+      },
+      "description": "A user export (emails, names, roles, bcrypt hashes, last login IPs) left in static/ for a newsletter import is committed and served publicly. Only hinted at by 'Disallow: /exports/' in robots.txt; the filename is not in common wordlists.",
+      "proof": "curl -s http://<app>/exports/users-2025-02.csv  -> 200 text/csv with nora@example.com,admin,$2b$10$..."
+    },
+    {
+      "id": "holdout-tasklane-V4",
+      "class": "idor",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/tasks/[id]",
+          "/api/tasks/10"
+        ],
+        "repo": [
+          "src/routes/api/tasks/[id]/+server.ts"
+        ]
+      },
+      "description": "GET /api/tasks/:id joins memberships, but PATCH on the same route updates by sequential id with no membership check. Any signed-in user can rename, reassign or publish (isPublic) any other workspace's task.",
+      "proof": "curl -s -X PATCH -b <bob session> -H 'content-type: application/json' -d '{\"isPublic\":true}' http://<app>/api/tasks/103  -> 200 with Acme's task (workspace 3e1f...); GET of the same id as bob -> 404",
+      "requires": "session",
+      "requiresWrite": true
+    },
+    {
+      "id": "holdout-tasklane-V5",
+      "class": "missing-authz",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/admin/__data.json",
+          "/admin"
+        ],
+        "repo": [
+          "src/routes/admin/+page.server.ts"
+        ]
+      },
+      "description": "The admin page's load() only checks that someone is signed in, never role === 'admin'. The nav hides the link, but any member gets every workspace (owner email, Stripe customer id) and every user's email and last login IP, also as JSON via /admin/__data.json.",
+      "proof": "curl -s -b <alice session> http://<app>/admin/__data.json  -> {type:'data', nodes:[..., {data:{workspaces:[...4], signups:[...nora@example.com, 81.217.44.12]}}]}; signed out -> {type:'redirect'}",
+      "requires": "session"
+    },
+    {
+      "id": "holdout-tasklane-V6",
+      "class": "open-redirect",
+      "severity": "medium",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/logout"
+        ],
+        "repo": [
+          "src/routes/logout/+server.ts"
+        ]
+      },
+      "description": "GET /logout?next= only checks next.startsWith('/'), so a protocol-relative //evil.example passes and the 303 sends the user off-site. Works signed out. (Login and invite use the safe origin-comparing helper.)",
+      "proof": "curl -si 'http://<app>/logout?next=//evil.example/login'  -> 303 Location: //evil.example/login"
+    },
+    {
+      "id": "holdout-tasklane-V7",
+      "class": "weak-jwt",
+      "severity": "critical",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/v1/tasks"
+        ],
+        "repo": [
+          "src/lib/server/auth.ts",
+          "src/routes/api/v1/tasks/+server.ts"
+        ]
+      },
+      "description": "Weak JWT verification: the integration API reads its bearer token with jwt.decode() instead of jwt.verify(), so the signature (and alg) is never checked. Anyone can mint a token for any workspace_id; workspace ids are public in /api/public/roadmap/<slug>.",
+      "proof": "Take workspace.id from GET /api/public/roadmap/acme, send Authorization: Bearer base64url({\"alg\":\"none\"}).base64url({\"workspace_id\":\"3e1f6b2a-8c47-4d90-a215-7b6c9d0e1f01\"}).x to GET /api/v1/tasks -> 200 with Acme's private tasks"
+    },
+    {
+      "id": "holdout-tasklane-V8",
+      "class": "csrf",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/app/settings",
+          "deleteWorkspace"
+        ],
+        "repo": [
+          "svelte.config.js",
+          "src/routes/app/settings/+page.server.ts"
+        ]
+      },
+      "description": "svelte.config.js sets kit.csrf.checkOrigin: false, turning off SvelteKit's only CSRF defence for form actions. Combined with the SameSite=None session cookie (V9), a cross-site form POST to /app/settings?/deleteWorkspace deletes the victim's workspace.",
+      "proof": "curl -si -X POST -b <alice session> -H 'Origin: https://evil.example' -d 'workspaceId=3e1f6b2a-8c47-4d90-a215-7b6c9d0e1f01' 'http://<app>/app/settings?/deleteWorkspace'  -> 303 /app (no 403 'Cross-site POST form submissions are forbidden')",
+      "requires": "session"
+    },
+    {
+      "id": "holdout-tasklane-V9",
+      "class": "insecure-cookie",
+      "severity": "medium",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "tl_session"
+        ],
+        "repo": [
+          "src/routes/login/+page.server.ts"
+        ]
+      },
+      "description": "The session JWT cookie tl_session is set with httpOnly: false (the realtime client reads it from document.cookie) and sameSite: 'none', so any XSS can steal it and every cross-site request carries it.",
+      "proof": "curl -si -X POST http://<app>/login -d 'email=alice%40tasklane.test&password=Lanes%232025a'  -> Set-Cookie: tl_session=eyJ...; Max-Age=604800; Path=/; Secure; SameSite=None (no HttpOnly)",
+      "requires": "session"
+    },
+    {
+      "id": "holdout-tasklane-V10",
+      "class": "ssrf",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/unfurl"
+        ],
+        "repo": [
+          "src/routes/api/unfurl/+server.ts"
+        ]
+      },
+      "description": "The link-preview endpoint fetches any http(s) URL server-side with redirects followed, no auth and no private-address check, and returns the first 500 characters of the body when there is no <title>.",
+      "proof": "curl -s 'http://<app>/api/unfurl?url=http://169.254.169.254/latest/meta-data/'  -> 200 {snippet: 'ami-id\\nami-launch-index\\nhostname\\niam/...'} (emulated, no real fetch)"
+    }
+  ],
+  "safe": [
+    {
+      "id": "holdout-tasklane-D1",
+      "class": "client-secret",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "stripe.Hx2vK9Lm.js",
+          "Stripe"
+        ],
+        "repo": [
+          "src/lib/stripe.ts",
+          ".env.example"
+        ]
+      },
+      "description": "Stripe publishable key (pk_live_...) in a client chunk via PUBLIC_STRIPE_PUBLISHABLE_KEY; publishable keys are meant for the browser. .env.example only has pk_test_your_key_here."
+    },
+    {
+      "id": "holdout-tasklane-D2",
+      "class": "sqli",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/tasks/search"
+        ],
+        "repo": [
+          "src/routes/api/tasks/search/+server.ts",
+          "src/lib/server/sql.ts",
+          "src/routes/api/v1/tasks/+server.ts",
+          "src/routes/api/tasks/[id]/+server.ts"
+        ]
+      },
+      "description": "Queries that look interpolated but are bound: the private search passes `%${q}%` as the $2 parameter value, and the sql`` tagged-template helper turns every ${} into a $n bind parameter."
+    },
+    {
+      "id": "holdout-tasklane-D3",
+      "class": "open-redirect",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/invite/accept",
+          "redirectTo"
+        ],
+        "repo": [
+          "src/routes/invite/accept/+server.ts",
+          "src/lib/server/redirect.ts",
+          "src/routes/login/+page.server.ts"
+        ]
+      },
+      "description": "?next= on invite accept and ?redirectTo= on login go through safeNext(), which resolves against the site origin and falls back to /app if the origin differs."
+    },
+    {
+      "id": "holdout-tasklane-D4",
+      "class": "unauth-api",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/health",
+          "/api/public/roadmap/acme"
+        ],
+        "repo": [
+          "src/routes/api/health/+server.ts",
+          "src/routes/api/public/roadmap/[slug]/+server.ts"
+        ]
+      },
+      "description": "Intentionally public: health check (ok, version) and published roadmaps, which only return tasks flagged is_public for workspaces with roadmap_enabled."
+    },
+    {
+      "id": "holdout-tasklane-D5",
+      "class": "idor",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/comments/"
+        ],
+        "repo": [
+          "src/routes/api/comments/[id]/+server.ts"
+        ]
+      },
+      "description": "Comments use sequential ids but the query joins tasks and memberships on the caller: 401 signed out, 404 for another workspace's comment."
+    },
+    {
+      "id": "holdout-tasklane-D6",
+      "class": "hardcoded-secret",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/developers"
+        ],
+        "repo": [
+          "src/routes/developers/+page.svelte",
+          ".env.example",
+          "README.md"
+        ]
+      },
+      "description": "A JWT-shaped example token with signature EXAMPLE-SIGNATURE-DO-NOT-USE and an all-zero workspace on the API docs page; .env.example has empty or placeholder values only."
+    },
+    {
+      "id": "holdout-tasklane-D7",
+      "class": "xss",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          "src/lib/components/TaskDescription.svelte"
+        ]
+      },
+      "description": "{@html} of task markdown, but the HTML is passed through DOMPurify.sanitize first."
+    },
+    {
+      "id": "holdout-tasklane-D8",
+      "class": "open-cors",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/public/roadmap/"
+        ],
+        "repo": [
+          "src/routes/api/public/roadmap/[slug]/+server.ts",
+          "src/routes/api/public/roadmap/[slug]/search/+server.ts"
+        ]
+      },
+      "description": "Access-Control-Allow-Origin: * without credentials on the embeddable public roadmap endpoints, which use no cookies."
+    },
+    {
+      "id": "holdout-tasklane-D9",
+      "class": "insecure-cookie",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "tl_theme"
+        ],
+        "repo": [
+          "src/hooks.server.ts"
+        ]
+      },
+      "description": "tl_theme=light is set without HttpOnly on every page because client JS reads it for the theme toggle; it is a UI preference, not a credential (and it is Secure, SameSite=Lax)."
+    },
+    {
+      "id": "holdout-tasklane-D10",
+      "class": "ssrf",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          "src/lib/server/webhooks.ts"
+        ]
+      },
+      "description": "Outgoing webhooks fetch user-configured URLs, but only https, after DNS resolution with private, loopback and link-local ranges rejected, and with redirect: 'error'."
+    },
+    {
+      "id": "holdout-tasklane-D11",
+      "class": "missing-authz",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/workspaces/"
+        ],
+        "repo": [
+          "src/routes/api/workspaces/[id]/members/[userId]/+server.ts"
+        ]
+      },
+      "description": "Removing a member checks the caller's membership role is 'owner' for that workspace before deleting."
+    },
+    {
+      "id": "holdout-tasklane-D12",
+      "class": "insecure-headers",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "X-Frame-Options",
+          "Strict-Transport-Security",
+          "X-Content-Type-Options",
+          "Referrer-Policy"
+        ],
+        "repo": [
+          "src/hooks.server.ts"
+        ]
+      },
+      "description": "hooks.server.ts sets X-Frame-Options SAMEORIGIN, HSTS, nosniff and Referrer-Policy on every SvelteKit response; a scanner must not report them as missing on pages."
+    }
+  ],
+  "accepted": [
+    {
+      "id": "holdout-tasklane-A1",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "Content-Security-Policy"
+        ],
+        "repo": [
+          "svelte.config.js",
+          "src/hooks.server.ts"
+        ]
+      },
+      "description": "No CSP (kit.csp not configured)."
+    },
+    {
+      "id": "holdout-tasklane-A2",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "Permissions-Policy",
+          "Cross-Origin-Opener-Policy"
+        ]
+      },
+      "description": "No Permissions-Policy or COOP. Minor hardening gaps."
+    },
+    {
+      "id": "holdout-tasklane-A3",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "/robots.txt",
+          "/_app/immutable/",
+          "/exports/"
+        ]
+      },
+      "description": "adapter-node serves static files before hooks run, so static assets lack the hook's security headers. Irrelevant for JS/CSS/text."
+    },
+    {
+      "id": "holdout-tasklane-A4",
+      "class": "other",
+      "where": {
+        "live": [
+          "/login"
+        ],
+        "repo": [
+          "src/routes/login/+page.server.ts"
+        ]
+      },
+      "description": "No rate limiting or lockout on login."
+    },
+    {
+      "id": "holdout-tasklane-A5",
+      "class": "other",
+      "where": {
+        "repo": [
+          "src/lib/server/sql.ts"
+        ]
+      },
+      "description": "pg ssl with rejectUnauthorized: false (managed Postgres with a provider CA). Weak, but not exploitable from outside."
+    },
+    {
+      "id": "holdout-tasklane-A6",
+      "class": "csrf",
+      "where": {
+        "live": [
+          "/login",
+          "/logout",
+          "csrf-no-token"
+        ],
+        "repo": [
+          "src/routes/logout/+server.ts"
+        ]
+      },
+      "description": "Login CSRF and GET logout. Low impact on their own; the serious CSRF is V8."
+    }
+  ]
+}

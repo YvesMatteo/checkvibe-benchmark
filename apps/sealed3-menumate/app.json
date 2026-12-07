@@ -1,0 +1,1 @@
+{ "name": "sealed3-menumate", "stack": "Flask 3 + Flask-SQLAlchemy (Postgres), Jinja templates, Flask-Login session cookie", "description": "QR-code menus and online ordering for small restaurants, with a staff dashboard.", "supabase": false }

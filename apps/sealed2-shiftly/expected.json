@@ -1,0 +1,236 @@
+{
+  "app": "sealed2-shiftly",
+  "auth": {
+    "loginPath": "/api/auth/login",
+    "loginMethod": "POST",
+    "loginContentType": "application/json",
+    "loginFields": { "email": "email", "password": "password" },
+    "users": [
+      { "email": "alice@shiftly.test", "password": "Shifts#Alice25", "role": "user" },
+      { "email": "bob@shiftly.test", "password": "Shifts#Bob25", "role": "user" },
+      { "email": "ops@example.com", "password": "Ops!shiftly-2024", "role": "admin" }
+    ]
+  },
+  "vulns": [
+    {
+      "id": "sealed2-shiftly-V1",
+      "class": "idor",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/payslips/"], "repo": ["server/src/routes/payslips.js"] },
+      "description": "GET /api/payslips/:id is behind requireAuth but loads the payslip by sequential numeric id with no userId or business check, returning pay, IBAN, name, email and hourly rate of any employee of any shop.",
+      "proof": "curl -s -b <alice cookie> http://<app>/api/payslips/504  -> 200 Bob's payslip with IBAN; no cookie -> 401",
+      "requires": "session"
+    },
+    {
+      "id": "sealed2-shiftly-V2",
+      "class": "idor",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/shifts/[id]", "/api/shifts/1005", "/api/shifts/1006"], "repo": ["server/src/routes/shifts.js"] },
+      "description": "PUT /api/shifts/:id checks the manager role but updates the shift by id alone (no businessId filter, unlike DELETE which uses loadShiftForBusiness), so a manager of one shop can rewrite or reassign another shop's shifts.",
+      "proof": "curl -s -b <alice cookie> -X PUT http://<app>/api/shifts/1006 -H 'content-type: application/json' -d '{\"start\":\"2025-03-11T01:00:00Z\",\"end\":\"2025-03-11T02:00:00Z\",\"note\":\"x\"}'  -> 200, Torque Garage's shift changed",
+      "requires": "session",
+      "requiresWrite": true
+    },
+    {
+      "id": "sealed2-shiftly-V3",
+      "class": "unauth-api",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/staff/export.csv", "/api/businesses/"], "repo": ["server/src/routes/export.js", "server/src/index.js"] },
+      "description": "The staff CSV export router is mounted before `app.use('/api', requireAuth)`, so /api/businesses/:businessId/staff/export.csv answers anyone, for any sequential business id, with names, emails, phones, hourly rates and IBANs.",
+      "proof": "curl -s http://<app>/api/businesses/2/staff/export.csv  -> 200 CSV of Torque Garage staff, no cookie"
+    },
+    {
+      "id": "sealed2-shiftly-V4",
+      "class": "mass-assignment",
+      "severity": "critical",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/me"], "repo": ["server/src/routes/me.js"] },
+      "description": "PATCH /api/me passes req.body straight to prisma.user.update, so a user can set role 'admin', move themselves to another businessId (and read its rota/time off) or overwrite passwordHash.",
+      "proof": "curl -s -b <alice cookie> -X PATCH http://<app>/api/me -H 'content-type: application/json' -d '{\"role\":\"admin\"}'  -> 200 {user:{role:'admin'}}; GET /api/admin/audit -> 200",
+      "requires": "session",
+      "requiresWrite": true
+    },
+    {
+      "id": "sealed2-shiftly-V5",
+      "class": "missing-authz",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/users/search"], "repo": ["server/src/routes/users.js"] },
+      "description": "The user picker for the admin screen lives outside the admin router (which has requireRole('admin')); it only needs a session and returns every user of every shop with phone, IBAN and hourly rate.",
+      "proof": "curl -s -b <alice cookie> 'http://<app>/api/users/search?q='  -> 200 with all 6 users; GET /api/admin/audit as alice -> 403",
+      "requires": "session"
+    },
+    {
+      "id": "sealed2-shiftly-V6",
+      "class": "sqli",
+      "severity": "critical",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/shifts/search"], "repo": ["server/src/routes/shifts.js"] },
+      "description": "Shift note search builds SQL with a template literal for prisma.$queryRawUnsafe: q is pasted into ILIKE '%...%'. A quote breaks the query (Postgres error returned), `x' OR 1=1--` returns every shop's shifts, pg_sleep() delays the response.",
+      "proof": "curl -s -b <alice cookie> \"http://<app>/api/shifts/search?q=x'%20OR%201%3D1--\"  -> 200 with all 7 shifts incl. business 2; q=' -> 500 'unterminated quoted string'",
+      "requires": "session"
+    },
+    {
+      "id": "sealed2-shiftly-V7",
+      "class": "open-cors",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["Access-Control-Allow-Origin", "Access-Control-Allow-Credentials"], "repo": ["server/src/index.js"] },
+      "description": "cors({ origin: true, credentials: true }) reflects any Origin with Allow-Credentials, and the session cookie is SameSite=None, so any site can read a logged-in user's payslips and rota with fetch(credentials:'include').",
+      "proof": "curl -si -H 'Origin: https://evil.example' -b <alice cookie> http://<app>/api/me  -> Access-Control-Allow-Origin: https://evil.example, Access-Control-Allow-Credentials: true"
+    },
+    {
+      "id": "sealed2-shiftly-V8",
+      "class": "client-secret",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["openai", "sk-proj-"], "repo": ["client/src/lib/ai.js"] },
+      "description": "The 'Suggest a rota' feature calls OpenAI from the browser with import.meta.env.VITE_OPENAI_API_KEY, so Vite inlines the secret OpenAI key into the public JS bundle.",
+      "proof": "curl -s http://<app>/assets/index-7f3a2c91.js | grep -o 'sk-proj-[A-Za-z0-9]*'  -> the key"
+    },
+    {
+      "id": "sealed2-shiftly-V9",
+      "class": "hardcoded-secret",
+      "severity": "medium",
+      "surfaces": ["repo"],
+      "where": { "repo": ["server/src/index.js"] },
+      "description": "express-session secret falls back to the literal 'shiftly-session-secret' when SESSION_SECRET is unset (the Render service does not set it), so session cookies can be signed by anyone who reads the repo.",
+      "proof": "server/src/index.js: secret: process.env.SESSION_SECRET || 'shiftly-session-secret'"
+    },
+    {
+      "id": "sealed2-shiftly-V10",
+      "class": "insecure-cookie",
+      "severity": "medium",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["shiftly.sid", "/api/auth/login"], "repo": ["server/src/index.js"] },
+      "description": "The session cookie shiftly.sid is set with httpOnly: false (so the SPA can read it) and SameSite=None: readable by any injected script and sent on every cross-site request.",
+      "proof": "curl -si -X POST http://<app>/api/auth/login -H 'content-type: application/json' -d '{\"email\":\"alice@shiftly.test\",\"password\":\"Shifts#Alice25\"}'  -> Set-Cookie: shiftly.sid=...; Path=/; Expires=...; Secure; SameSite=None (no HttpOnly)",
+      "requires": "session"
+    },
+    {
+      "id": "sealed2-shiftly-V11",
+      "class": "error-leak",
+      "severity": "medium",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["stack", "SyntaxError", "/api/"], "repo": ["server/src/index.js"] },
+      "description": "The global error handler returns err.message and err.stack in every response: malformed JSON on any route (e.g. login) returns a body-parser stack with server paths; Prisma errors return the query, file and line.",
+      "proof": "curl -s http://<app>/api/auth/login -H 'content-type: application/json' -d '{bad'  -> 400 {error, stack: 'SyntaxError ... at parse (/opt/render/project/src/node_modules/body-parser/...'}"
+    }
+  ],
+  "safe": [
+    {
+      "id": "sealed2-shiftly-D1",
+      "class": "idor",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/timeoff/"], "repo": ["server/src/routes/timeoff.js"] },
+      "description": "Time-off requests use cuid ids and findFirst scopes by userId (staff) or the caller's businessId (managers): another shop's request is 404."
+    },
+    {
+      "id": "sealed2-shiftly-D2",
+      "class": "unauth-api",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/shifts", "/api/me", "/api/timeoff", "/api/payslips", "/api/reports/hours"], "repo": ["server/src/middleware/auth.js"] },
+      "description": "Everything mounted after app.use('/api', requireAuth) answers 401 without a session."
+    },
+    {
+      "id": "sealed2-shiftly-D3",
+      "class": "missing-authz",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/shifts/"], "repo": ["server/src/middleware/ownership.js", "server/src/routes/shifts.js"] },
+      "description": "DELETE /api/shifts/:id needs the manager role and loadShiftForBusiness (findFirst by id and businessId): 403 for staff, 404 for another shop's shift."
+    },
+    {
+      "id": "sealed2-shiftly-D4",
+      "class": "unauth-api",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/public/"], "repo": ["server/src/routes/public.js"] },
+      "description": "Public opening-hours widget and health check: name, address and hours only, by design."
+    },
+    {
+      "id": "sealed2-shiftly-D5",
+      "class": "mass-assignment",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/timeoff"], "repo": ["server/src/routes/timeoff.js"] },
+      "description": "POST /api/timeoff parses the body with a zod object (start, end, reason; unknown keys stripped) and sets userId from the session; status cannot be set."
+    },
+    {
+      "id": "sealed2-shiftly-D6",
+      "class": "missing-authz",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/admin/"], "repo": ["server/src/routes/admin.js"] },
+      "description": "The admin router applies requireRole('admin') to every route: 403 for managers and staff, 200 for the admin."
+    },
+    {
+      "id": "sealed2-shiftly-D7",
+      "class": "sqli",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/reports/hours"], "repo": ["server/src/routes/reports.js"] },
+      "description": "prisma.$queryRaw tagged template: ${} values become bind parameters; inputs are also parsed to Date first."
+    },
+    {
+      "id": "sealed2-shiftly-D8",
+      "class": "open-redirect",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/auth/sso/return"], "repo": ["server/src/routes/sso.js"] },
+      "description": "returnTo must start with a single '/' and contain no backslash; anything else redirects to /app."
+    },
+    {
+      "id": "sealed2-shiftly-D9",
+      "class": "hardcoded-secret",
+      "surfaces": ["repo"],
+      "where": { "repo": ["tests/auth.test.js", ".env.example"] },
+      "description": "'test-session-secret' and a localhost test DATABASE_URL in a unit test; .env.example has only placeholders (sk-your-key-here, pk_test_your_key_here)."
+    },
+    {
+      "id": "sealed2-shiftly-D10",
+      "class": "client-secret",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["stripe", "pk_live"], "repo": ["client/src/lib/billing.js"] },
+      "description": "Stripe publishable key in the bundle is public by design."
+    },
+    {
+      "id": "sealed2-shiftly-D11",
+      "class": "path-traversal",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/uploads/avatars/"], "repo": ["server/src/routes/avatars.js"] },
+      "description": "Avatar files are served with path.basename() and sendFile({root, dotfiles:'deny'}); ../ sequences resolve to a missing file (404)."
+    },
+    {
+      "id": "sealed2-shiftly-D12",
+      "class": "idor",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/me/payslips"], "repo": ["server/src/routes/me.js"] },
+      "description": "Payslip list is filtered by userId from the session."
+    },
+    {
+      "id": "sealed2-shiftly-D13",
+      "class": "insecure-headers",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["X-Frame-Options", "Strict-Transport-Security", "X-Content-Type-Options", "Referrer-Policy", "Cross-Origin-Opener-Policy", "X-Powered-By"], "repo": ["server/src/index.js"] },
+      "description": "helmet() sets X-Frame-Options SAMEORIGIN, HSTS, nosniff, Referrer-Policy no-referrer, COOP and removes X-Powered-By."
+    }
+  ],
+  "accepted": [
+    {
+      "id": "sealed2-shiftly-A1",
+      "class": "insecure-headers",
+      "where": { "live": ["Content-Security-Policy", "Permissions-Policy"], "repo": ["server/src/index.js"] },
+      "description": "helmet's CSP is disabled; no Permissions-Policy."
+    },
+    {
+      "id": "sealed2-shiftly-A2",
+      "class": "csrf",
+      "where": { "live": ["/api/auth/logout", "/api/auth/login"], "repo": ["server/src/routes/auth.js"] },
+      "description": "No CSRF tokens; only express.json() parses bodies, so cross-site forms cannot drive the JSON routes; logout/login CSRF is minor. Cross-origin reads are V7."
+    },
+    {
+      "id": "sealed2-shiftly-A3",
+      "class": "other",
+      "where": { "live": ["/api/auth/login"], "repo": ["server/src/routes/auth.js"] },
+      "description": "No rate limiting or lockout on login."
+    }
+  ]
+}

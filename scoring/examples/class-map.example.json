@@ -1,0 +1,9 @@
+{
+  "_doc": "Optional. For a scanner whose findings carry `scanner` and `id` instead of `class`: ordered rules, the first whose surface ('repo', 'live' or '*'), scanner regex and id regex (plus optional title regex) match gives the classes. No match: 'unmapped' (counts as a false alarm). Pass with --class-map. These rules are made-up examples.",
+  "rules": [
+    { "surface": "repo", "scanner": "^my-sast$", "id": "sql-injection", "classes": ["sqli"] },
+    { "surface": "repo", "scanner": "^my-secrets$", "id": ".", "classes": ["hardcoded-secret", "client-secret"] },
+    { "surface": "live", "scanner": "^my-dast$", "id": "^missing-header-", "classes": ["insecure-headers"] },
+    { "surface": "*", "scanner": ".", "id": "cors", "classes": ["open-cors"] }
+  ]
+}

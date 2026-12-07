@@ -1,0 +1,1 @@
+{ "name": "sealed3-gearshare", "stack": "Next.js 15 (app router, route handlers) + Supabase (auth via @supabase/ssr, Postgres, storage)", "description": "Neighbourhood tool lending: list a drill or a ladder, neighbours request to borrow it, chat, report abuse.", "supabase": true }

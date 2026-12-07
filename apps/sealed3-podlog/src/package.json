@@ -1,0 +1,28 @@
+{
+  "name": "podlog",
+  "version": "0.9.4",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "node build",
+    "migrate": "node scripts/migrate.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.716.0",
+    "@sentry/sveltekit": "^8.47.0",
+    "bcryptjs": "^2.4.3",
+    "isomorphic-dompurify": "^2.19.0",
+    "postgres": "^3.4.5"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-node": "^5.2.11",
+    "@sveltejs/kit": "^2.15.1",
+    "@sveltejs/vite-plugin-svelte": "^5.0.3",
+    "svelte": "^5.16.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.6"
+  }
+}

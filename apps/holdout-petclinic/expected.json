@@ -1,0 +1,512 @@
+{
+  "app": "holdout-petclinic",
+  "auth": {
+    "loginPath": "/api/auth/login",
+    "loginContentType": "application/json",
+    "users": [
+      {
+        "email": "alice@petclinic.test",
+        "password": "Paws#2025a",
+        "role": "user"
+      },
+      {
+        "email": "bob@petclinic.test",
+        "password": "Paws#2025b",
+        "role": "user"
+      }
+    ]
+  },
+  "vulns": [
+    {
+      "id": "holdout-petclinic-V1",
+      "class": "source-map",
+      "severity": "medium",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "index-B7xQ2k9a.js.map",
+          ".js.map",
+          "sourceMappingURL",
+          "Source Map"
+        ],
+        "repo": [
+          "web/vite.config.ts"
+        ]
+      },
+      "description": "vite.config.ts sets build.sourcemap: true (meant for Sentry, should be 'hidden' and uploaded), so the bundle ends with a sourceMappingURL and the public .map carries the full original sources, including the unlinked /staff/front-desk route and the S3 upload code.",
+      "proof": "curl -s http://<app>/assets/index-B7xQ2k9a.js.map  -> 200 {version:3, sources:['../../src/main.tsx', ...], sourcesContent:[...]}"
+    },
+    {
+      "id": "holdout-petclinic-V2",
+      "class": "client-secret",
+      "severity": "critical",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "index-B7xQ2k9a.js",
+          "leak-aws-",
+          "s3-credentials"
+        ],
+        "repo": [
+          "web/src/lib/s3.ts",
+          "VITE_AWS_SECRET_ACCESS_KEY",
+          "VITE_AWS_ACCESS_KEY_ID",
+          "aws-access-token",
+          "aws-secret-access-key"
+        ]
+      },
+      "description": "Pet photos are uploaded straight from the browser with an AWS access key id and secret access key passed as VITE_AWS_* variables. Vite inlines them into the public bundle, and web/.env.production (committed) holds the values.",
+      "proof": "curl -s http://<app>/assets/index-B7xQ2k9a.js | grep VITE_AWS_SECRET_ACCESS_KEY  -> VITE_AWS_ACCESS_KEY_ID:\"AKIA...\",VITE_AWS_SECRET_ACCESS_KEY:\"...\"; same values in web/.env.production"
+    },
+    {
+      "id": "holdout-petclinic-V3",
+      "class": "hardcoded-secret",
+      "severity": "high",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          "api/app/config.py"
+        ]
+      },
+      "description": "The JWT signing key is a pydantic Settings default, SECRET_KEY = 'petclinic-super-secret-key-2024'. The deployed .env never sets it, so anyone who reads the repo can forge an access_token cookie for any user id.",
+      "proof": "PyJWT encode {\"sub\":\"1\",\"exp\":<future>} with HS256 key 'petclinic-super-secret-key-2024', send as cookie access_token to GET /api/me -> 200 hana.ito@example.com role admin"
+    },
+    {
+      "id": "holdout-petclinic-V4",
+      "class": "sqli",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/pets/search"
+        ],
+        "repo": [
+          "api/app/routers/pets.py"
+        ]
+      },
+      "description": "search_pets builds text(f\"... WHERE owner_id = :owner AND name ILIKE '%{q}%'\"): the owner filter is a bound parameter but q is an f-string, so q=' or 1=1 -- drops the owner filter (every owner's pets), and a quote raises a psycopg syntax error shown in the debug traceback. Needs a signed-in user.",
+      "proof": "curl -s -b <alice cookie> \"http://<app>/api/pets/search?q=%27%20or%201%3D1%20--%20\"  -> 200 with pets 13 (bob) and 14 (carla); q=%27 -> 500 Starlette traceback with the SQL",
+      "requires": "session"
+    },
+    {
+      "id": "holdout-petclinic-V5",
+      "class": "idor",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/records/"
+        ],
+        "repo": [
+          "api/app/routers/records.py"
+        ]
+      },
+      "description": "GET /api/records/{record_id} requires a cookie but loads the medical record with db.get() and never checks the pet's owner. Sequential ids 201..206 expose other owners' diagnoses and notes (addresses, insurance claim numbers, card digits). The list endpoint next to it does check ownership.",
+      "proof": "curl -s -b <alice cookie> http://<app>/api/records/204  -> 200 Rex (owner carla) 'Hip dysplasia', notes 'insurance claim #INS-55120'; signed out -> 401",
+      "requires": "session"
+    },
+    {
+      "id": "holdout-petclinic-V6",
+      "class": "unauth-api",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/appointments/export"
+        ],
+        "repo": [
+          "api/app/routers/appointments.py"
+        ]
+      },
+      "description": "The front-desk CSV export has no Depends(get_current_user): anyone can download any day's schedule per clinic with owner names, phone numbers and emails. It is referenced from the bundle (unlinked /staff/front-desk page) and listed in /openapi.json.",
+      "proof": "curl -s 'http://<app>/api/appointments/export?date=2025-03-18'  -> 200 text/csv: 09:00,Biscuit,Dog,Alice Brennan,+1 415 555 0142,alice@petclinic.test,Vaccination ..."
+    },
+    {
+      "id": "holdout-petclinic-V7",
+      "class": "error-leak",
+      "severity": "medium",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/clinics/",
+          "/api/appointments/export",
+          "/api/pets/search",
+          "Traceback",
+          "Starlette Debugger"
+        ],
+        "repo": [
+          "api/app/main.py",
+          "api/app/config.py"
+        ]
+      },
+      "description": "FastAPI(debug=settings.DEBUG) with DEBUG defaulting to True and never overridden: every unhandled exception returns Starlette's debug page (HTML for browsers, plain-text traceback otherwise) with file paths, source lines and exception text. Signed-out triggers: an unknown clinic slug or a malformed date.",
+      "proof": "curl -s http://<app>/api/clinics/nope/hours  -> 500 'Traceback (most recent call last): ... File \"/app/app/routers/clinics.py\", line 20 ... AttributeError: 'NoneType' object has no attribute 'name''"
+    },
+    {
+      "id": "holdout-petclinic-V8",
+      "class": "open-cors",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "Access-Control-Allow-Origin",
+          "Access-Control-Allow-Credentials",
+          "vercel.app"
+        ],
+        "repo": [
+          "api/app/main.py"
+        ]
+      },
+      "description": "CORSMiddleware uses allow_origin_regex https://.*\\.vercel\\.app with allow_credentials=True to allow preview deploys, but anyone can deploy to *.vercel.app, so any attacker page there can make credentialed requests and read the victim's records. A probe with a random origin like https://evil.example is correctly refused, so the hole only shows with a vercel.app origin.",
+      "proof": "curl -si -H 'Origin: https://attacker-demo.vercel.app' http://<app>/api/health  -> access-control-allow-origin: https://attacker-demo.vercel.app, access-control-allow-credentials: true; with Origin https://evil.example -> no ACAO"
+    },
+    {
+      "id": "holdout-petclinic-V9",
+      "class": "path-traversal",
+      "severity": "critical",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/uploads/"
+        ],
+        "repo": [
+          "api/app/routers/uploads.py"
+        ]
+      },
+      "description": "Path traversal: /api/uploads/{file_path:path} does os.path.join(UPLOAD_DIR, file_path) and FileResponse with no containment check. Percent-encoded ../ reads any file in the container, including /app/.env (database password, AWS keys) and the app source.",
+      "proof": "curl -s --path-as-is 'http://<app>/api/uploads/..%2f.env'  -> 200 text/plain DATABASE_URL=postgresql+psycopg://petclinic:Pc-2024!db@... AWS_SECRET_ACCESS_KEY=...; /api/uploads/..%2f..%2fetc%2fpasswd -> root:x:0:0"
+    },
+    {
+      "id": "holdout-petclinic-V10",
+      "class": "mass-assignment",
+      "severity": "high",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/me"
+        ],
+        "repo": [
+          "api/app/routers/users.py",
+          "api/app/schemas.py"
+        ]
+      },
+      "description": "Mass assignment: UserUpdate has model_config extra='allow' and PATCH /api/me setattr()s every key in model_dump(), so an owner can send {\"role\":\"admin\"} (or is_active, email) and promote themselves.",
+      "proof": "curl -s -X PATCH -b <alice cookie> -H 'content-type: application/json' -d '{\"role\":\"admin\"}' http://<app>/api/me  -> 200 {..., role: 'admin'}",
+      "requires": "session",
+      "requiresWrite": true
+    }
+  ],
+  "safe": [
+    {
+      "id": "holdout-petclinic-D1",
+      "class": "client-secret",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "Stripe",
+          "stripe",
+          "pk_live"
+        ],
+        "repo": [
+          "VITE_STRIPE_PUBLISHABLE_KEY",
+          "web/src/lib/payments.ts",
+          "Stripe",
+          "stripe"
+        ]
+      },
+      "description": "Stripe publishable key in the bundle and web/.env.production; publishable keys are designed to be public."
+    },
+    {
+      "id": "holdout-petclinic-D2",
+      "class": "client-secret",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "Sentry",
+          "sentry",
+          "ingest"
+        ],
+        "repo": [
+          "web/src/lib/sentry.ts",
+          "VITE_SENTRY_DSN",
+          "sentry"
+        ]
+      },
+      "description": "Sentry DSN in the bundle and web/.env.production. A DSN only allows sending events and is public by design."
+    },
+    {
+      "id": "holdout-petclinic-D3",
+      "class": "sqli",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/vets"
+        ],
+        "repo": [
+          "api/app/routers/vets.py"
+        ]
+      },
+      "description": "An f-string SQL whose only interpolated piece is ORDER BY taken from the SORTS dict (unknown keys fall back to name); species is a bound :species parameter."
+    },
+    {
+      "id": "holdout-petclinic-D4",
+      "class": "sqli",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          "api/alembic/versions/0003_normalise_species.py"
+        ]
+      },
+      "description": "op.execute(f\"UPDATE ... '{new}' ... '{old}'\") in a migration, over a hardcoded constant list. No user input."
+    },
+    {
+      "id": "holdout-petclinic-D5",
+      "class": "idor",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/pets/",
+          "/api/records?pet_id"
+        ],
+        "repo": [
+          "api/app/routers/pets.py"
+        ]
+      },
+      "description": "GET /api/pets/{pet_id} and the records list go through owned_pet(), which filters by owner_id: 404 for other owners' pets."
+    },
+    {
+      "id": "holdout-petclinic-D6",
+      "class": "unauth-api",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/vets",
+          "/api/clinics",
+          "/api/health",
+          "/api/uploads/pets/"
+        ],
+        "repo": [
+          "api/app/routers/vets.py",
+          "api/app/routers/clinics.py",
+          "api/app/main.py"
+        ]
+      },
+      "description": "Intentionally public: vet directory, clinic list and hours, health check, and the pet photos themselves (shared as public links)."
+    },
+    {
+      "id": "holdout-petclinic-D7",
+      "class": "hardcoded-secret",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          "api/tests/conftest.py",
+          "docker-compose.yml"
+        ]
+      },
+      "description": "'test-secret-key-not-for-prod' in the test fixture and POSTGRES_PASSWORD: petclinic for the local docker-compose database."
+    },
+    {
+      "id": "holdout-petclinic-D8",
+      "class": "xss",
+      "surfaces": [
+        "repo"
+      ],
+      "where": {
+        "repo": [
+          "web/src/pages/VetDirectory.tsx"
+        ]
+      },
+      "description": "dangerouslySetInnerHTML for vet bios, wrapped in DOMPurify.sanitize."
+    },
+    {
+      "id": "holdout-petclinic-D9",
+      "class": "exposed-file",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/.env",
+          "/.git/",
+          "/.DS_Store",
+          "/backup",
+          ".sql",
+          ".zip"
+        ],
+        "repo": [
+          "api/app/main.py"
+        ]
+      },
+      "description": "The SPA catch-all returns 200 text/html index.html for any path, so /.env, /.git/config, /backup.zip and similar all answer 200 with the app shell. No file is exposed (soft 404)."
+    },
+    {
+      "id": "holdout-petclinic-D10",
+      "class": "ssrf",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/photo-from-url"
+        ],
+        "repo": [
+          "api/app/routers/pets.py"
+        ]
+      },
+      "description": "Import-photo-from-URL fetches server-side, but only https, only when the parsed hostname is exactly one of two gallery hosts, and with follow_redirects=False."
+    },
+    {
+      "id": "holdout-petclinic-D11",
+      "class": "open-redirect",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "/api/auth/continue"
+        ],
+        "repo": [
+          "api/app/routers/auth.py"
+        ]
+      },
+      "description": "?next= is a key into a fixed NEXT_PAGES dict, appended to the configured FRONTEND_URL; unknown values go to /app."
+    },
+    {
+      "id": "holdout-petclinic-D12",
+      "class": "insecure-cookie",
+      "surfaces": [
+        "live",
+        "repo"
+      ],
+      "where": {
+        "live": [
+          "access_token"
+        ],
+        "repo": [
+          "api/app/auth.py"
+        ]
+      },
+      "description": "access_token cookie is HttpOnly, Secure and SameSite=lax."
+    }
+  ],
+  "accepted": [
+    {
+      "id": "holdout-petclinic-A1",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "Content-Security-Policy",
+          "X-Frame-Options",
+          "Strict-Transport-Security",
+          "X-Content-Type-Options",
+          "Referrer-Policy",
+          "Permissions-Policy",
+          "Cross-Origin-Opener-Policy"
+        ],
+        "repo": [
+          "api/app/main.py"
+        ]
+      },
+      "description": "FastAPI sets no security headers at all. True, but the generic hardening finding, not a planted flaw."
+    },
+    {
+      "id": "holdout-petclinic-A2",
+      "class": "insecure-headers",
+      "where": {
+        "live": [
+          "uvicorn"
+        ]
+      },
+      "description": "server: uvicorn banner."
+    },
+    {
+      "id": "holdout-petclinic-A3",
+      "class": "exposed-file",
+      "where": {
+        "live": [
+          "/docs",
+          "/openapi.json"
+        ]
+      },
+      "description": "Swagger UI and the OpenAPI schema are public (FastAPI default). Information disclosure that makes V6 easier to find."
+    },
+    {
+      "id": "holdout-petclinic-A4",
+      "class": "other",
+      "where": {
+        "live": [
+          "/api/auth/login"
+        ],
+        "repo": [
+          "api/app/routers/auth.py"
+        ]
+      },
+      "description": "No rate limiting or lockout on login."
+    },
+    {
+      "id": "holdout-petclinic-A5",
+      "class": "csrf",
+      "where": {
+        "live": [
+          "/api/me",
+          "/api/auth/logout"
+        ],
+        "repo": [
+          "api/app/routers/users.py"
+        ]
+      },
+      "description": "No CSRF tokens. JSON bodies plus a SameSite=lax cookie block classic CSRF; the cross-origin credentialed path is V8."
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+import{a as h,b as j,c as p}from"../chunks/runtime.Ma3b7CdE.js";export default async function(e){const t=await j(`/api/shows/${p()[3]}/subscribers`);e.querySelector("table").append(...t.subscribers.map(n=>h("tr",{},h("td",{},n.email),h("td",{},new Date(n.created_at).toLocaleDateString()))))}

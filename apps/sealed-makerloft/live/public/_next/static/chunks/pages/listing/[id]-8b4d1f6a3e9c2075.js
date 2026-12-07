@@ -1,0 +1,1 @@
+(self.webpackChunk_N_E=self.webpackChunk_N_E||[]).push([[319],{4126:function(e,t,n){"use strict";n.r(t),t.default=function(e){return fetch("/api/listings/".concat(e)).then(function(e){return e.json()})},t.goLink=function(e){return"/go?to=".concat(encodeURIComponent(e))}}},function(e){e.O(0,[888,774,179],function(){return e(e.s=4126)}),_N_E=e.O()}]);

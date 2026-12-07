@@ -1,0 +1,1 @@
+(self.webpackChunk_N_E=self.webpackChunk_N_E||[]).push([[846],{5522:(e,t,r)=>{"use strict";r.r(t),r.d(t,{setProductPrice:()=>o});var n=r(5155);let o=(0,n.createServerReference)("60c4d2e8f1a3b5c7d9e0f2a4b6c8d0e1f3a5b7c9d1",void 0,void 0,void 0,"setProductPrice")}},e=>{e(5522)}]);

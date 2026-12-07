@@ -1,0 +1,1 @@
+{ "name": "shipshape", "stack": "Next.js 15 (app router, server actions) + Supabase + Stripe", "description": "Small e-commerce shop for outdoor gear: catalogue, cart, Stripe checkout, order history, admin order management.", "supabase": true }

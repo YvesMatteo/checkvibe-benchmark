@@ -1,0 +1,1 @@
+import{a as h}from"../chunks/runtime.Ma3b7CdE.js";async function start(o,e,{node_ids:n,data:d}){const r=await Promise.all(n.map(i=>o.nodes[i]()));for(const m of r)m.default&&m.default(e,d)}export{start};

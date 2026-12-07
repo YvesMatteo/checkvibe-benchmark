@@ -1,0 +1,2 @@
+(self.webpackChunk_N_E=self.webpackChunk_N_E||[]).push([[908],{3391:(e,t,r)=>{"use strict";r.r(t),r.d(t,{AdminOrgTable:()=>a});var n=r(5155);function a(){fetch("/api/admin/orgs").then(e=>e.json()).then(e=>{let t=document.getElementById("orgs");e.orgs.forEach(e=>t.append((0,n.h)("tr",{},(0,n.h)("td",{},e.name),(0,n.h)("td",{},e.plan),(0,n.h)("td",{},e.billing_email))))})}}},e=>{e(3391).AdminOrgTable()}]);
+//# sourceMappingURL=page-0e6b2d9c4f18a375.js.map

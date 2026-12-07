@@ -1,0 +1,1 @@
+class S{constructor(e){this.config=e}async send(e){const t=`https://${e.input.Bucket}.s3.${this.config.region}.amazonaws.com/${e.input.Key}`;return fetch(t,{method:"PUT",body:e.input.Body,headers:{"content-type":e.input.ContentType,"x-amz-access-key":this.config.credentials.accessKeyId}})}}class P{constructor(e){this.input=e}}export{S,P};

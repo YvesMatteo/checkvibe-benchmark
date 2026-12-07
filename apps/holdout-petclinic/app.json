@@ -1,0 +1,1 @@
+{ "name": "holdout-petclinic", "stack": "Vite + React SPA (web/), FastAPI + SQLAlchemy 2 + PyJWT on uvicorn (api/), Postgres", "description": "Vet clinic booking: pet owners book visits, see their pets' medical records; front desk exports the day's schedule.", "supabase": false }

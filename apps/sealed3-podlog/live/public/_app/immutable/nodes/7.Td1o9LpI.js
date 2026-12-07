@@ -1,0 +1,1 @@
+import{a as h,b as j,c as p}from"../chunks/runtime.Ma3b7CdE.js";export default async function(e){const t=(await j(`/api/app/episodes/${p()[3]}`)).episode;t&&e.append(h("h1",{},t.title),h("p",{},"Status: "+t.status),h("h2",{},"Private notes"),h("pre",{},t.private_notes??""))}

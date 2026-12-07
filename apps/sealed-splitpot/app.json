@@ -1,0 +1,1 @@
+{ "name": "sealed-splitpot", "stack": "Hono 4 on Node (@hono/node-server) + Drizzle ORM/Postgres, JWT bearer auth, Vite + React SPA served by the same process", "description": "Shared expenses for trips and flatmates: groups, expenses, receipts, public read-only trip links, admin user list. Deployed as one Node container on a VPS.", "supabase": false }

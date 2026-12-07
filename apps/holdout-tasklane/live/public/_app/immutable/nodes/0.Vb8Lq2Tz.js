@@ -1,0 +1,1 @@
+function l(e){const u=e.data.user;return u?["/app","/app/settings",u.role==="admin"?"/admin":null,"/logout?next=/"].filter(Boolean):["/developers","/login"]}document.cookie.includes("tl_theme=dark")&&document.documentElement.classList.add("dark");export{l as component};

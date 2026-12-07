@@ -1,0 +1,1 @@
+(self.webpackChunk_N_E=self.webpackChunk_N_E||[]).push([[611],{3391:function(e,t,n){"use strict";n.r(t);var r=n(2811);t.default=function(e){let{user:t}=e;return r.supabase.from("messages").select("*").order("created_at",{ascending:!1})}}},function(e){e.O(0,[888,774,179],function(){return e(e.s=3391)}),_N_E=e.O()}]);

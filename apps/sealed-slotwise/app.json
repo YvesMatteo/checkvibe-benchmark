@@ -1,0 +1,1 @@
+{ "name": "sealed-slotwise", "stack": "Next.js 15 (app router, route handlers) + Supabase (auth, Postgres with RLS, storage, RPC) + Stripe", "description": "Online booking for salons, physios and coaches: public booking pages, client records, intake forms, owner dashboard.", "supabase": true }

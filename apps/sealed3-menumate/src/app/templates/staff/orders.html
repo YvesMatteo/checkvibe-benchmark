@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Incoming orders</h1>
+<table>
+  {% for o in orders %}<tr><td>#{{ o.id }}</td><td>{{ o.customer.name }}</td><td>{{ o.status }}</td><td>{{ "%.2f"|format(o.total_cents / 100) }} €</td></tr>{% endfor %}
+</table>
+<h2>Last 14 days</h2>
+<ul>{% for d in revenue %}<li>{{ d.day }}: {{ d.orders }} orders, {{ "%.2f"|format(d.cents / 100) }} €</li>{% endfor %}</ul>
+<a href="{{ url_for('staff.payouts') }}">Payouts</a>
+{% endblock %}

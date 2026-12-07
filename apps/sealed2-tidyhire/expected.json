@@ -1,0 +1,261 @@
+{
+  "app": "sealed2-tidyhire",
+  "auth": {
+    "loginPath": "/auth/login",
+    "loginMethod": "POST",
+    "loginContentType": "application/x-www-form-urlencoded",
+    "loginFields": { "email": "email", "password": "password" },
+    "users": [
+      { "email": "alice@tidyhire.test", "password": "Hire#Alice2025", "role": "user" },
+      { "email": "bob@tidyhire.test", "password": "Hire#Bob2025", "role": "user" },
+      { "email": "maya@example.com", "password": "Fv7#tidy-ops-2024", "role": "admin" }
+    ]
+  },
+  "vulns": [
+    {
+      "id": "sealed2-tidyhire-V1",
+      "class": "missing-rls",
+      "severity": "critical",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["interview_notes"],
+        "repo": ["supabase/migrations/20250402100000_interview_notes.sql"]
+      },
+      "description": "public.interview_notes is created in a later migration without `enable row level security`. With Supabase's default grants the anon key (shipped in the client bundle) can read, insert, update and delete every org's interview scorecards (salary expectations, health remarks) through PostgREST.",
+      "proof": "curl -s 'https://<ref>.supabase.co/rest/v1/interview_notes?select=*' -H 'apikey: <anon>'  -> 200 with all 4 notes from 3 orgs"
+    },
+    {
+      "id": "sealed2-tidyhire-V2",
+      "class": "weak-rls-policy",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["candidates"],
+        "repo": ["supabase/migrations/20250310090000_candidates.sql"]
+      },
+      "description": "candidates has RLS on, but the select policy is `to authenticated using (auth.role() = 'authenticated')`: any signed-in user of any org reads all candidates (names, emails, phones, expected salary, resume paths) through PostgREST with their own access token. Signup is open, so 'authenticated' is anyone.",
+      "proof": "curl -s 'https://<ref>.supabase.co/rest/v1/candidates?select=*' -H 'apikey: <anon>' -H 'Authorization: Bearer <alice access_token>'  -> 200 with 5 candidates incl. Brightside's and Northwind's; with only the anon key -> []",
+      "requires": "session"
+    },
+    {
+      "id": "sealed2-tidyhire-V3",
+      "class": "public-bucket",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["resumes"],
+        "repo": ["supabase/migrations/20250315120000_storage.sql"]
+      },
+      "description": "The resumes bucket is created public and storage.objects has a select policy `bucket_id = 'resumes'` with no role or ownership: anyone with the anon key can list every org's folder and download every candidate's CV, with or without the public URL.",
+      "proof": "curl -s -X POST 'https://<ref>.supabase.co/storage/v1/object/list/resumes' -H 'apikey: <anon>' -H 'content-type: application/json' -d '{\"prefix\":\"\"}'  -> 3 org folders; GET /storage/v1/object/public/resumes/<org>/<candidate>.pdf -> 200 PDF"
+    },
+    {
+      "id": "sealed2-tidyhire-V4",
+      "class": "idor",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/candidates/", "/candidates/"],
+        "repo": ["app/api/candidates/[id]/route.ts"]
+      },
+      "description": "GET /api/candidates/:id checks only that a user is signed in, then loads the candidate by UUID with the service-role client (bypassing RLS) and returns it with its interview notes. Any user of any org reads another org's candidate once the UUID is known (UUIDs leak via resume paths in the public bucket). The /candidates/:id page leaks the same record through V2's policy.",
+      "proof": "curl -s -b <alice cookie> http://<app>/api/candidates/c3d4e5f6-a7b8-4c9d-8e0f-2a3b4c5d6e7f  -> 200 Brightside's candidate Lena Vogt with notes; no cookie -> 401",
+      "requires": "session"
+    },
+    {
+      "id": "sealed2-tidyhire-V5",
+      "class": "missing-authz",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/admin/orgs"],
+        "repo": ["app/api/admin/orgs/route.ts"]
+      },
+      "description": "The /admin page checks profiles.role = 'admin', but the API behind it, GET /api/admin/orgs, only checks for a session. Any signed-in user gets every org with plan, billing email, Stripe customer id and member emails.",
+      "proof": "curl -s -b <alice cookie> http://<app>/api/admin/orgs  -> 200 with 3 orgs; GET /admin as alice -> 307 /dashboard",
+      "requires": "session"
+    },
+    {
+      "id": "sealed2-tidyhire-V6",
+      "class": "mass-assignment",
+      "severity": "critical",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/profile"],
+        "repo": ["app/api/profile/route.ts"]
+      },
+      "description": "PATCH /api/profile spreads the whole JSON body into a service-role update of the caller's profiles row, so a user can set role = 'admin' (and email) for themselves and then open /admin.",
+      "proof": "curl -s -b <alice cookie> -X PATCH http://<app>/api/profile -H 'content-type: application/json' -d '{\"role\":\"admin\"}'  -> 200 {profile:{role:'admin'}}; GET /admin -> 200",
+      "requires": "session",
+      "requiresWrite": true
+    },
+    {
+      "id": "sealed2-tidyhire-V7",
+      "class": "service-key-exposed",
+      "severity": "critical",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["service_role", "/_next/static/chunks/app/candidates/", "page-a4e19c7f20d6b853.js"],
+        "repo": ["components/ResumeUploader.tsx", ".env.example"]
+      },
+      "description": "The client component ResumeUploader builds a Supabase client from NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY, so the service_role JWT is inlined into the public candidate-page chunk. Anyone can bypass all RLS and read or write every table and bucket.",
+      "proof": "curl -s http://<app>/_next/static/chunks/app/candidates/%5Bid%5D/page-a4e19c7f20d6b853.js | grep -o 'eyJ[^\"]*'  -> JWT with role service_role"
+    },
+    {
+      "id": "sealed2-tidyhire-V8",
+      "class": "open-redirect",
+      "severity": "medium",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/auth/callback"],
+        "repo": ["app/auth/callback/route.ts"]
+      },
+      "description": "/auth/callback redirects to `new URL(next, origin)`; an absolute `next` ignores the base, so the app's own auth link sends users to any site. The other auth routes use safeNext(); this one does not.",
+      "proof": "curl -si 'http://<app>/auth/callback?next=https://evil.example/login'  -> 307 Location: https://evil.example/login"
+    },
+    {
+      "id": "sealed2-tidyhire-V9",
+      "class": "ssrf",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/jobs/import"],
+        "repo": ["app/api/jobs/import/route.ts"]
+      },
+      "description": "'Import from URL' fetches any user-supplied URL server-side (redirects followed, no scheme/host allowlist) and returns status, title and the first 2000 characters of the body: internal hosts and cloud metadata are readable.",
+      "proof": "curl -s -b <alice cookie> 'http://<app>/api/jobs/import?url=http://169.254.169.254/latest/meta-data/'  -> the server's fetch result echoed back",
+      "requires": "session"
+    },
+    {
+      "id": "sealed2-tidyhire-V10",
+      "class": "source-map",
+      "severity": "low",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": [".js.map", "sourceMappingURL"],
+        "repo": ["next.config.ts"]
+      },
+      "description": "productionBrowserSourceMaps: true publishes .js.map files with full sourcesContent for every client chunk (incl. ResumeUploader and the Supabase setup).",
+      "proof": "curl -s http://<app>/_next/static/chunks/app/layout-5b0e7a2c4d9f1386.js.map  -> 200 JSON with sourcesContent"
+    }
+  ],
+  "safe": [
+    {
+      "id": "sealed2-tidyhire-D1",
+      "class": "weak-rls-policy",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["jobs"], "repo": ["supabase/migrations/20250308100000_jobs.sql"] },
+      "description": "jobs: anon may read rows only where is_public and status = 'open' (the public careers board, by design); drafts and private posts need org membership. Anon REST returns 3 public jobs, not 102/202."
+    },
+    {
+      "id": "sealed2-tidyhire-D2",
+      "class": "public-bucket",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["org-logos"], "repo": ["supabase/migrations/20250318100000_org_logos.sql"] },
+      "description": "org-logos is public by design (logos on public careers pages); there is no select policy, so listing returns [], and uploads require membership of the org whose slug is the folder."
+    },
+    {
+      "id": "sealed2-tidyhire-D3",
+      "class": "client-secret",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["anon", "layout-5b0e7a2c4d9f1386.js"], "repo": ["lib/supabase/client.ts"] },
+      "description": "The Supabase URL and anon (publishable) key in the layout chunk are meant to be public; RLS is the boundary."
+    },
+    {
+      "id": "sealed2-tidyhire-D4",
+      "class": "idor",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/jobs/[id]", "/api/jobs/101", "/api/jobs/102", "/api/jobs/201"], "repo": ["app/api/jobs/[id]/route.ts", "lib/authz.ts"] },
+      "description": "Numeric job ids, but requireOrgMember() in lib/authz.ts checks org_members for the job's org: 404 for another org's job, 200 for own, 401 without session."
+    },
+    {
+      "id": "sealed2-tidyhire-D5",
+      "class": "missing-authz",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/billing"], "repo": ["app/api/orgs/[orgId]/billing/route.ts", "lib/authz.ts"] },
+      "description": "Billing details require the owner role through requireOrgRole(): 404 for non-members, 403 for members who are not owner, 200 for the owner."
+    },
+    {
+      "id": "sealed2-tidyhire-D6",
+      "class": "unauth-api",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/public/jobs/"], "repo": ["app/api/public/jobs/[slug]/route.ts"] },
+      "description": "Public careers feed with no auth by design; returns only open public job titles, locations and salary ranges of one org."
+    },
+    {
+      "id": "sealed2-tidyhire-D7",
+      "class": "mass-assignment",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/pipeline/"], "repo": ["app/api/pipeline/[candidateId]/route.ts"] },
+      "description": "PATCH /api/pipeline/:id parses the body with a zod object that only has `stage` (unknown keys stripped) and checks org membership before the service-role update."
+    },
+    {
+      "id": "sealed2-tidyhire-D8",
+      "class": "open-redirect",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/auth/confirm", "/auth/login"], "repo": ["app/auth/confirm/route.ts", "app/auth/login/route.ts", "lib/safe-next.ts"] },
+      "description": "`next` on /auth/confirm and the login form goes through safeNext(): only paths starting with a single '/', so //evil and absolute URLs fall back to /dashboard."
+    },
+    {
+      "id": "sealed2-tidyhire-D9",
+      "class": "hardcoded-secret",
+      "surfaces": ["repo"],
+      "where": { "repo": [".env.example"] },
+      "description": ".env.example holds only placeholders (your-anon-key, your-service-role-key)."
+    },
+    {
+      "id": "sealed2-tidyhire-D10",
+      "class": "weak-rls-policy",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["org_members", "orgs", "profiles"], "repo": ["supabase/migrations/20250301090000_init.sql"] },
+      "description": "orgs, org_members and profiles have RLS with membership/ownership policies; is_org_member() is SECURITY DEFINER with a fixed search_path only to avoid policy recursion. Anon REST returns [] for all three; a user sees only own orgs/roster/profile."
+    },
+    {
+      "id": "sealed2-tidyhire-D11",
+      "class": "sqli",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/search/candidates"], "repo": ["app/api/search/candidates/route.ts"] },
+      "description": "Template literal `%${q}%` goes to supabase-js .ilike() as a PostgREST filter value (URL-encoded parameter), not SQL; results are limited to the caller's orgs."
+    },
+    {
+      "id": "sealed2-tidyhire-D12",
+      "class": "idor",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/resumes/"], "repo": ["app/api/resumes/[candidateId]/route.ts"] },
+      "description": "Signed resume links are only issued after requireOrgMember() on the candidate's org: 404 for other orgs' candidates."
+    },
+    {
+      "id": "sealed2-tidyhire-D13",
+      "class": "open-cors",
+      "surfaces": ["live", "repo"],
+      "where": { "live": ["/api/public/jobs/"], "repo": ["app/api/public/jobs/[slug]/route.ts"] },
+      "description": "Access-Control-Allow-Origin: * without credentials on the cookie-less public careers feed (embeddable widget)."
+    }
+  ],
+  "accepted": [
+    {
+      "id": "sealed2-tidyhire-A1",
+      "class": "insecure-cookie",
+      "where": { "live": ["auth-token", "/auth/login"], "repo": ["lib/supabase/server.ts", "middleware.ts"] },
+      "description": "@supabase/ssr default cookie options: sb-<ref>-auth-token without HttpOnly or Secure (SameSite=Lax). Documented library behaviour so the browser client can read the session."
+    },
+    {
+      "id": "sealed2-tidyhire-A2",
+      "class": "insecure-headers",
+      "where": { "live": ["Content-Security-Policy", "X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy", "Permissions-Policy", "X-Powered-By", "Cross-Origin-Opener-Policy"], "repo": ["next.config.ts"] },
+      "description": "No security headers configured beyond Vercel's HSTS; X-Powered-By: Next.js."
+    },
+    {
+      "id": "sealed2-tidyhire-A3",
+      "class": "csrf",
+      "where": { "live": ["/api/profile", "/api/pipeline/", "/auth/signout", "/auth/login"], "repo": ["app/api/profile/route.ts", "app/api/pipeline/[candidateId]/route.ts", "app/auth/signout/route.ts", "app/auth/login/route.ts"] },
+      "description": "No CSRF tokens; JSON PATCH routes cannot be sent by a cross-site form and the session cookie is SameSite=Lax. Login/logout CSRF is minor."
+    },
+    {
+      "id": "sealed2-tidyhire-A4",
+      "class": "other",
+      "where": { "live": ["/auth/login", "/auth/v1/", "/rest/v1/"], "repo": ["app/auth/login/route.ts", "supabase/config.toml"] },
+      "description": "No rate limiting on the login route, open signup, PostgREST OpenAPI description readable with the anon key (platform default)."
+    }
+  ]
+}

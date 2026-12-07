@@ -1,0 +1,1 @@
+"use strict";(self.webpackChunk_N_E=self.webpackChunk_N_E||[]).push([[591],{8615:(e,t,r)=>{r.d(t,{H:()=>o});var n=r(7311);let a=(0,n.createClient)("https://__BENCH_SECRET_SUPABASE_REF__.supabase.co","__BENCH_SECRET_SUPABASE_SERVICE_JWT__");async function o(e,t,r){let{error:i}=await a.from("reports").insert({listing_id:e,reason:t,details:r,status:"open"});if(i)throw i}}}]);

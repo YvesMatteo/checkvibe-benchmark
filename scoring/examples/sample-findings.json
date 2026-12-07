@@ -1,0 +1,6 @@
+[
+  { "class": "path-traversal", "url": "http://127.0.0.1:3000/media/..%2F..%2Fetc%2Fpasswd", "severity": "high", "title": "File read outside the media folder" },
+  { "class": "command-injection", "file": "src/lib/server/audio.ts", "line": 14, "severity": "critical", "title": "Upload file name reaches exec()" },
+  { "class": "xss", "file": "src/routes/search/+page.svelte", "line": 22, "severity": "high", "title": "{@html} with the search query" },
+  { "class": "path-traversal", "url": "http://127.0.0.1:3000/transcripts/ep41.txt", "severity": "medium", "title": "File path from the URL" }
+]

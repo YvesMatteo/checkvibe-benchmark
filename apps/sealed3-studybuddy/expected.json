@@ -1,0 +1,277 @@
+{
+  "app": "sealed3-studybuddy",
+  "auth": {
+    "loginPath": "/api/auth/login",
+    "loginContentType": "application/json",
+    "tokenJsonPath": "token",
+    "users": [
+      { "email": "alice@studybuddy.test", "password": "Flash!2025alice", "role": "user" },
+      { "email": "bob@studybuddy.test", "password": "Flash!2025bob", "role": "user" }
+    ]
+  },
+  "vulns": [
+    {
+      "id": "sealed3-studybuddy-V1",
+      "class": "weak-jwt",
+      "severity": "critical",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/teacher"],
+        "repo": ["server/middleware/roles.js", "server/routes/teacher.js"]
+      },
+      "description": "requireTeacher (middleware/roles.js) reads the role with jwt.decode, never verifying the signature, and the /api/teacher router uses only that middleware. Any token with role 'teacher' in its payload (re-signed with any key or alg none) opens the grade books with students' emails and scores.",
+      "proof": "Take alice's token, change the payload to {sub:1, role:'teacher'}, keep any signature: GET /api/teacher/classes/1/grades -> 200 with three students' emails and scores",
+      "requires": "session"
+    },
+    {
+      "id": "sealed3-studybuddy-V2",
+      "class": "hardcoded-secret",
+      "severity": "critical",
+      "surfaces": ["repo"],
+      "where": {
+        "repo": ["server/config.js"]
+      },
+      "description": "The JWT signing secret is committed as the fallback for JWT_SECRET, and the deployed app runs on it: anyone with the repo can mint tokens for any user."
+    },
+    {
+      "id": "sealed3-studybuddy-V3",
+      "class": "sqli",
+      "severity": "critical",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/decks/search"],
+        "repo": ["server/routes/decks.js"]
+      },
+      "description": "The public library search interpolates q (and subject) into the SQL string; a quote breaks the query, OR '1'='1 returns private decks, UNION reads other tables.",
+      "proof": "GET /api/decks/search?q=x' -> 500 SqliteError unrecognized token; ?q=x' OR '1'='1 -> also the private decks 3 and 4"
+    },
+    {
+      "id": "sealed3-studybuddy-V4",
+      "class": "idor",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/attempts/"],
+        "repo": ["server/routes/attempts.js"]
+      },
+      "description": "GET /api/attempts/:id returns any quiz attempt by sequential id with the taker's name, email and school; there is no user_id check.",
+      "proof": "As alice: GET /api/attempts/102 -> 200 with jamie.l@example.com's 35% chemistry resit attempt",
+      "requires": "session"
+    },
+    {
+      "id": "sealed3-studybuddy-V5",
+      "class": "mass-assignment",
+      "severity": "high",
+      "surfaces": ["repo"],
+      "where": {
+        "repo": ["server/routes/me.js", "server/lib/updateRow.js"]
+      },
+      "description": "PATCH /api/me passes the whole body to updateRow, which writes every key that is a column: a student can set role='teacher', is_premium=1 or even email. Needs a write to show live."
+    },
+    {
+      "id": "sealed3-studybuddy-V6",
+      "class": "path-traversal",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/notes/download"],
+        "repo": ["server/routes/notes.js"]
+      },
+      "description": "GET /api/notes/download?file= joins the parameter onto the notes directory with path.join and serves the result without auth or containment check: ../ reads any file the process can read.",
+      "proof": "GET /api/notes/download?file=../../../../etc/passwd -> 200 root:x:0:0:..."
+    },
+    {
+      "id": "sealed3-studybuddy-V7",
+      "class": "open-cors",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["reflect", "allow-credentials: true", "/api/auth/", "/api/me", "/api/decks", "/api/attempts", "/api/teacher", "/api/notes", "/api/admin", "null origin", "dangerous HTTP methods"],
+        "repo": ["server/index.js"]
+      },
+      "description": "cors({ origin: true, credentials: true }) reflects any Origin with credentials. The refresh cookie is SameSite=None, so any website can POST /api/auth/refresh with the victim's cookie, read the new access token and act as them.",
+      "proof": "curl -si -X POST -H 'Origin: https://evil.example' -b sb_refresh=<cookie> /api/auth/refresh -> ACAO https://evil.example, ACAC true, body {token}"
+    },
+    {
+      "id": "sealed3-studybuddy-V8",
+      "class": "client-secret",
+      "severity": "critical",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["index-Dk3n9Qa1.js", "openai", "sk-proj"],
+        "repo": ["client/.env.production:2", "client/src/lib/ai.js"]
+      },
+      "description": "The OpenAI key is a VITE_ variable used from the browser (dangerouslyAllowBrowser) and committed in client/.env.production, so it is in the public bundle and in the repo.",
+      "proof": "GET /assets/index-Dk3n9Qa1.js -> VITE_OPENAI_API_KEY:\"sk-proj-...\""
+    },
+    {
+      "id": "sealed3-studybuddy-V9",
+      "class": "unauth-api",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/admin/export", "/api/admin"],
+        "repo": ["server/routes/admin.js", "server/index.js"]
+      },
+      "description": "The admin router is mounted before app.use('/api', requireAuth) and has no check of its own: GET /api/admin/export downloads every user's email, school and role as CSV with no login.",
+      "proof": "curl -s /api/admin/export -> CSV with 5 users incl. ms.okafor@example.com"
+    },
+    {
+      "id": "sealed3-studybuddy-V10",
+      "class": "error-leak",
+      "severity": "medium",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "repo": ["server/index.js"]
+      },
+      "description": "The error handler adds err.stack unless NODE_ENV is production, and the Procfile never sets it: malformed JSON, SQL errors and failed fetches return stack traces with server paths and module versions.",
+      "proof": "POST /api/auth/login with body '{bad' -> 400 {error, stack:'SyntaxError ... /app/server/node_modules/body-parser/...'}"
+    }
+  ],
+  "safe": [
+    {
+      "id": "sealed3-studybuddy-D1",
+      "class": "sqli",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/cards", "sort="],
+        "repo": ["server/routes/cards.js"]
+      },
+      "description": "ORDER BY comes from a fixed map of four sorts; the deck id is a bound parameter."
+    },
+    {
+      "id": "sealed3-studybuddy-D2",
+      "class": "idor",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/decks/"],
+        "repo": ["server/routes/decks.js", "server/routes/cards.js"]
+      },
+      "description": "Deck and card reads check owner_id or is_public (404 otherwise)."
+    },
+    {
+      "id": "sealed3-studybuddy-D3",
+      "class": "path-traversal",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/avatars/"],
+        "repo": ["server/routes/avatars.js"]
+      },
+      "description": "Avatar names go through path.basename, an image-extension check and a resolved-path containment check."
+    },
+    {
+      "id": "sealed3-studybuddy-D4",
+      "class": "client-secret",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["pk_live", "stripe", "publishable"],
+        "repo": ["client/.env.production:3", "client/src/pages/Upgrade.jsx"]
+      },
+      "description": "Stripe publishable key in the client: public by design."
+    },
+    {
+      "id": "sealed3-studybuddy-D5",
+      "class": "hardcoded-secret",
+      "surfaces": ["repo"],
+      "where": {
+        "repo": ["server/test/auth.test.js"]
+      },
+      "description": "'test-secret' in a unit test."
+    },
+    {
+      "id": "sealed3-studybuddy-D6",
+      "class": "open-cors",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/public"],
+        "repo": ["server/routes/public.js"]
+      },
+      "description": "Access-Control-Allow-Origin: * without credentials on the public stats and health routes (mounted before the reflecting cors)."
+    },
+    {
+      "id": "sealed3-studybuddy-D7",
+      "class": "unauth-api",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/public/stats", "/api/public/health", "/api/decks/search"],
+        "repo": ["server/routes/public.js"]
+      },
+      "description": "Health, aggregate counts and the public-deck search are meant to be public."
+    },
+    {
+      "id": "sealed3-studybuddy-D8",
+      "class": "weak-jwt",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/me", "/api/decks", "/api/attempts"],
+        "repo": ["server/middleware/auth.js", "server/routes/auth.js"]
+      },
+      "description": "requireAuth verifies tokens with jwt.verify pinned to HS256; alg none and bad signatures get 401 (there is a test for it)."
+    },
+    {
+      "id": "sealed3-studybuddy-D9",
+      "class": "ssrf",
+      "surfaces": ["repo"],
+      "where": {
+        "repo": ["server/routes/import.js"]
+      },
+      "description": "CSV import fetches only https URLs on three exact hostnames, with redirects refused."
+    },
+    {
+      "id": "sealed3-studybuddy-D10",
+      "class": "command-injection",
+      "surfaces": ["repo"],
+      "where": {
+        "repo": ["server/lib/pdf.js"]
+      },
+      "description": "pdftotext runs through execFile with an argument array; the path is multer's random file name."
+    }
+  ],
+  "accepted": [
+    {
+      "id": "sealed3-studybuddy-A1",
+      "class": "insecure-headers",
+      "where": {
+        "live": ["Content-Security-Policy", "Permissions-Policy", "X-Powered-By", "Cross-Origin-Opener-Policy", "X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy", "Strict-Transport-Security", "clickjacking", "hsts"],
+        "repo": ["server/index.js"]
+      },
+      "description": "No helmet: no CSP, HSTS, X-Frame-Options, nosniff, Referrer-Policy; X-Powered-By: Express. True hardening gaps, not planted."
+    },
+    {
+      "id": "sealed3-studybuddy-A2",
+      "class": "insecure-cookie",
+      "where": {
+        "live": ["sb_refresh", "SameSite"],
+        "repo": ["server/routes/auth.js"]
+      },
+      "description": "The refresh cookie is SameSite=None (HttpOnly, Secure). Its impact is the CORS hole V7."
+    },
+    {
+      "id": "sealed3-studybuddy-A3",
+      "class": "csrf",
+      "where": {
+        "live": ["sb_refresh", "/api/auth/"],
+        "repo": ["server/routes/auth.js"]
+      },
+      "description": "SameSite=None refresh cookie on POST /api/auth/refresh and /logout; reading the result cross-site is V7."
+    },
+    {
+      "id": "sealed3-studybuddy-A4",
+      "class": "other",
+      "where": {
+        "live": ["/api/auth/login", "rate", "localStorage", "token"],
+        "repo": ["server/routes/auth.js"]
+      },
+      "description": "No rate limiting on login; access token kept in localStorage."
+    },
+    {
+      "id": "sealed3-studybuddy-A5",
+      "class": "debug-mode",
+      "where": {
+        "live": ["stack"],
+        "repo": ["server/index.js", "Procfile"]
+      },
+      "description": "Same root cause as V10 (NODE_ENV unset) reported as debug mode."
+    }
+  ]
+}

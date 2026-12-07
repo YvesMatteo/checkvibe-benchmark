@@ -1,0 +1,271 @@
+{
+  "app": "sealed3-menumate",
+  "auth": {
+    "loginPath": "/login",
+    "users": [
+      { "email": "alice@menumate.test", "password": "Pasta!2025alice", "role": "user" },
+      { "email": "bob@menumate.test", "password": "Pasta!2025bob", "role": "user" }
+    ]
+  },
+  "vulns": [
+    {
+      "id": "sealed3-menumate-V1",
+      "class": "hardcoded-secret",
+      "severity": "critical",
+      "surfaces": ["repo"],
+      "where": {
+        "repo": ["app/config.py"]
+      },
+      "description": "SECRET_KEY falls back to a committed literal and production runs on it: anyone with the repo can sign a Flask session with _user_id of the owner account."
+    },
+    {
+      "id": "sealed3-menumate-V2",
+      "class": "debug-mode",
+      "severity": "critical",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["werkzeug", "debugger", "/console", "debug"],
+        "repo": ["run.py", "Procfile"]
+      },
+      "description": "The Procfile runs `python run.py`, which calls app.run(debug=True): production is the Werkzeug dev server with the interactive debugger (tracebacks with source on every error, /console with EVALEX).",
+      "proof": "GET /console -> 200 'Interactive Console // Werkzeug Debugger'; any 500 returns the debugger traceback page"
+    },
+    {
+      "id": "sealed3-menumate-V3",
+      "class": "sqli",
+      "severity": "critical",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/search", "q="],
+        "repo": ["app/menu/routes.py"]
+      },
+      "description": "Menu search builds the SQL with an f-string around q; a quote breaks it, OR '1'='1 returns every restaurant's menu, UNION and pg_sleep work.",
+      "proof": "GET /r/nonna-rosa/search?q=x' -> 500 psycopg2 unterminated quoted string; ?q=x' OR '1'='1 -> also Saigon Street's dishes"
+    },
+    {
+      "id": "sealed3-menumate-V4",
+      "class": "idor",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/receipt"],
+        "repo": ["app/orders/routes.py:26", "app/orders/routes.py:27", "app/orders/routes.py:28", "app/orders/routes.py:29", "app/orders/routes.py:30", "app/orders/routes.py:31", "orders/receipt.html"]
+      },
+      "description": "/orders/<id>/receipt uses Order.query.get_or_404 with no customer check, so any signed-in customer reads every receipt by sequential id: name, phone, delivery address with door codes.",
+      "proof": "As alice: GET /orders/504/receipt -> Tomasz Kowalski, +48 600 555 812, Wiener Str. 18 (code 7731)",
+      "requires": "session"
+    },
+    {
+      "id": "sealed3-menumate-V5",
+      "class": "missing-authz",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/staff/payouts"],
+        "repo": ["app/staff/routes.py:18", "app/staff/routes.py:19", "app/staff/routes.py:20", "app/staff/routes.py:21", "app/staff/routes.py:22", "staff/payouts.html"]
+      },
+      "description": "/staff/payouts uses @login_required instead of @staff_required: every customer sees all restaurants' payouts and IBANs.",
+      "proof": "As alice: GET /staff/payouts -> 200 table with both restaurants' IBANs and amounts",
+      "requires": "session"
+    },
+    {
+      "id": "sealed3-menumate-V6",
+      "class": "xss",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/search", "q="],
+        "repo": ["templates/menu/search.html"]
+      },
+      "description": "search.html prints the query with |safe in both branches: reflected XSS on the menu domain (and the session cookie is readable by script, V8).",
+      "proof": "GET /r/nonna-rosa/search?q=<script>alert(1)</script> -> the tag is in the page unescaped"
+    },
+    {
+      "id": "sealed3-menumate-V7",
+      "class": "open-redirect",
+      "severity": "medium",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/logout", "next="],
+        "repo": ["app/auth/routes.py"]
+      },
+      "description": "/logout redirects to ?next= without validation (login validates it, logout does not).",
+      "proof": "GET /logout?next=https://evil.example -> 302 Location: https://evil.example"
+    },
+    {
+      "id": "sealed3-menumate-V8",
+      "class": "insecure-cookie",
+      "severity": "medium",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["session"],
+        "repo": ["app/config.py"]
+      },
+      "description": "SESSION_COOKIE_HTTPONLY = False (and no Secure / SameSite) so the Flask session cookie, which carries the login, is readable by any script on the page.",
+      "proof": "GET /login -> Set-Cookie: session=...; Path=/ (no HttpOnly, no Secure)"
+    },
+    {
+      "id": "sealed3-menumate-V9",
+      "class": "csrf",
+      "severity": "medium",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/cancel"],
+        "repo": ["app/orders/routes.py:33", "app/orders/routes.py:34", "app/orders/routes.py:35", "app/orders/routes.py:36", "app/orders/routes.py:37", "app/orders/routes.py:38", "app/orders/routes.py:39", "app/orders/routes.py:40", "orders/status.html"]
+      },
+      "description": "Cancelling an order accepts GET, which CSRFProtect does not cover; a link or image on another site cancels the victim's open order.",
+      "proof": "As alice: GET /orders/505/cancel -> 302, order 505 is now cancelled",
+      "requires": "session"
+    },
+    {
+      "id": "sealed3-menumate-V10",
+      "class": "ssrf",
+      "severity": "high",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/photo", "src="],
+        "repo": ["app/menu/routes.py"]
+      },
+      "description": "The public photo proxy /r/<slug>/photo?src= requests.get()s any URL and returns the body: cloud metadata, internal admin panels.",
+      "proof": "GET /r/nonna-rosa/photo?src=http://169.254.169.254/latest/meta-data/ -> 200 ami-id ..."
+    }
+  ],
+  "safe": [
+    {
+      "id": "sealed3-menumate-D1",
+      "class": "sqli",
+      "surfaces": ["repo"],
+      "where": {
+        "repo": ["app/reports/queries.py"]
+      },
+      "description": "text() with bound :restaurant_id and :since parameters."
+    },
+    {
+      "id": "sealed3-menumate-D2",
+      "class": "xss",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/r/nonna-rosa", "/r/saigon-street"],
+        "repo": ["templates/menu/menu.html", "app/models.py", "templates/base.html", "static/cart.js"]
+      },
+      "description": "description_html is |safe but always passes through bleach.clean with a small tag list and no attributes in the model setter."
+    },
+    {
+      "id": "sealed3-menumate-D3",
+      "class": "open-redirect",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/login"],
+        "repo": ["app/auth/routes.py:9", "app/auth/routes.py:10", "app/auth/routes.py:11", "app/auth/routes.py:12", "app/auth/routes.py:13", "app/auth/routes.py:14", "app/auth/routes.py:15", "app/auth/routes.py:16", "app/auth/routes.py:2", "is_safe_url"]
+      },
+      "description": "Login's ?next= goes through is_safe_url: relative path only, no scheme, netloc, // or backslash."
+    },
+    {
+      "id": "sealed3-menumate-D4",
+      "class": "idor",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/orders/"],
+        "repo": ["app/orders/routes.py"]
+      },
+      "description": "Order status and cancel filter by customer_id=current_user.id (404 for other people's orders)."
+    },
+    {
+      "id": "sealed3-menumate-D5",
+      "class": "missing-authz",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/staff/orders"],
+        "repo": ["app/staff/routes.py", "app/decorators.py"]
+      },
+      "description": "/staff/orders uses @staff_required (login + role check, 403 for customers)."
+    },
+    {
+      "id": "sealed3-menumate-D6",
+      "class": "unauth-api",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/api/menu/"],
+        "repo": ["app/menu/routes.py"]
+      },
+      "description": "Public menu JSON (names and prices), meant for the QR page and partners."
+    },
+    {
+      "id": "sealed3-menumate-D7",
+      "class": "csrf",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/login", "/cart/add"],
+        "repo": ["app/__init__.py", "templates/auth/login.html", "static/cart.js"]
+      },
+      "description": "CSRFProtect covers every POST; the login form and cart.js send the token."
+    },
+    {
+      "id": "sealed3-menumate-D8",
+      "class": "hardcoded-secret",
+      "surfaces": ["repo"],
+      "where": {
+        "repo": ["tests/conftest.py", ".env.example"]
+      },
+      "description": "SECRET_KEY='test' in the pytest fixture; placeholders in .env.example."
+    },
+    {
+      "id": "sealed3-menumate-D9",
+      "class": "insecure-headers",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["Strict-Transport-Security", "X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy", "hsts", "clickjacking"],
+        "repo": ["app/__init__.py"]
+      },
+      "description": "HSTS, X-Frame-Options SAMEORIGIN, nosniff and Referrer-Policy are set on every response."
+    },
+    {
+      "id": "sealed3-menumate-D10",
+      "class": "path-traversal",
+      "surfaces": ["live", "repo"],
+      "where": {
+        "live": ["/media/", "/static/"],
+        "repo": ["app/menu/routes.py"]
+      },
+      "description": "Uploaded logos are served with send_from_directory, which rejects paths escaping MEDIA_ROOT."
+    }
+  ],
+  "accepted": [
+    {
+      "id": "sealed3-menumate-A1",
+      "class": "insecure-headers",
+      "where": {
+        "live": ["Content-Security-Policy", "Permissions-Policy", "Cross-Origin-Opener-Policy", "Server", "Werkzeug", "Cache-Control"],
+        "repo": ["app/__init__.py"]
+      },
+      "description": "No CSP, Permissions-Policy or COOP; Server header names Werkzeug/Python (the dev server, V2's root cause)."
+    },
+    {
+      "id": "sealed3-menumate-A2",
+      "class": "error-leak",
+      "where": {
+        "live": [],
+        "repo": ["run.py"]
+      },
+      "description": "Stack traces and source lines on errors: the same root cause as V2 (debug=True), reported as an error leak."
+    },
+    {
+      "id": "sealed3-menumate-A3",
+      "class": "other",
+      "where": {
+        "live": ["/login", "rate", "werkzeug", "debug"],
+        "repo": ["app/auth/routes.py", "run.py"]
+      },
+      "description": "No rate limiting on login; dev-server and debugger fingerprints."
+    },
+    {
+      "id": "sealed3-menumate-A4",
+      "class": "csrf",
+      "where": {
+        "live": ["/logout"],
+        "repo": ["app/auth/routes.py"]
+      },
+      "description": "GET /logout: logout CSRF, harmless."
+    }
+  ]
+}

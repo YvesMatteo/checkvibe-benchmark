@@ -1,0 +1,1 @@
+{ "name": "sealed3-studybuddy", "stack": "Express 4 + better-sqlite3 API, React 18 SPA (Vite), JWT bearer auth with a refresh cookie", "description": "Flashcards and quizzes for students; teachers see class grades.", "supabase": false }

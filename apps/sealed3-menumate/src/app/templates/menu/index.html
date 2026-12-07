@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Order from your table</h1>
+<ul>
+  {% for r in restaurants %}<li><a href="{{ url_for('menu.menu', slug=r.slug) }}">{{ r.name }}</a></li>{% endfor %}
+</ul>
+{% endblock %}

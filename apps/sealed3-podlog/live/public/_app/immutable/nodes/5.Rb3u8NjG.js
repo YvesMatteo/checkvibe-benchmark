@@ -1,0 +1,1 @@
+import{b as j}from"../chunks/runtime.Ma3b7CdE.js";export default function(e,d){const t=e.querySelector("[data-episode]");t&&j("/api/embed/"+t.dataset.episode).then(n=>{n&&(document.title=n.title+" \xb7 "+n.show_title)})}

@@ -1,0 +1,1 @@
+{ "name": "sealed2-tidyhire", "stack": "Next.js 15 (app router, route handlers) + Supabase (Auth via @supabase/ssr, Postgres with RLS, Storage)", "description": "Lightweight applicant tracking for small teams: orgs, job posts, candidates, resumes, interview notes, public careers page.", "supabase": true }
