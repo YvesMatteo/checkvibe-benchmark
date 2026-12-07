@@ -21,6 +21,31 @@ Sample data emails were replaced with example.com addresses after scoring; no sc
 | Unseen set 3: 4 apps, 40 holes | production, rules + AI reviewer as shown to a Pro customer | 85% (34/40) | 19% (16 of 84) | 13% (8 of 61) |
 | Same set, tuned on for round 4 (not an unseen result) | round 4, rules only | 80% (32/40) | 11% (8 of 71) | 2% (1 of 48) |
 | Same set, tuned on for round 4 (not an unseen result) | round 4, rules + AI reviewer as shown to a Pro customer | 92.5% (37/40) | 11% (9 of 81) | 3% (2 of 58) |
+| Unseen set 4: 4 apps, 40 holes (private) | before round 4, rules only | 60% (24/40) | 21% (13 of 63) | 22% (9 of 41) |
+| Unseen set 4 | before round 4, rules + AI reviewer as shown to a Pro customer | 78% (31/40) | 19% (15 of 79) | 19% (11 of 57) |
+| Unseen set 4 | round 4, rules only | 60% (24/40) | 21% (13 of 63) | 22% (9 of 41) |
+| Unseen set 4 | round 4, rules + AI reviewer, run 1 | 75% (30/40) | 17% (13 of 76) | 17% (9 of 54) |
+| Unseen set 4 | round 4, rules + AI reviewer, run 2 | 75% (30/40) | 20% (15 of 76) | 21% (11 of 53) |
+
+### Unseen set 4 in detail
+
+Four new apps (Next.js + Supabase, Express + Postgres + React, SvelteKit, FastAPI), 10 planted
+holes each, 14 of the 40 about access control. Scored on 2026-12-07; nobody working on the
+scanner rules opened the apps before scoring. The apps stay private so the set can be reused
+as unseen.
+
+- **Round 4 did not help here.** The rules alone score the same before and after round 4, down
+  to the false-alarm count. With the AI reviewer the runs differ by one or two findings, and
+  two runs of the same version differ by as much. That is the AI reviewer's run-to-run
+  variation, not an effect of round 4.
+- **Missed by every run:** weak-jwt 0/2, and one each of error-leak, missing-authz,
+  unauth-api, path-traversal and open-redirect.
+- The false-alarm figures are after one labelling fix made during the audit (one answer-key
+  entry was too narrow). Before it: 24% strict for rules only, 22% with the AI reviewer.
+  Detection did not change.
+- The app author hand-audited the 13 findings that matched no planted hole and no decoy: 5
+  were real holes that had not been labelled, 3 were a labelled hole reported under another
+  class, 5 were wrong.
 
 ### Unseen set 3 in detail
 
@@ -59,7 +84,8 @@ escaping). Detection here is low.
 ## Plain reading
 
 - On apps we tuned on, the scanner meets the target: 94% found, 8% false alarms.
-- On apps it had never seen, it does not yet: the best unseen result is 85% found with 19%
-  false alarms (unseen set 3, rules + AI reviewer).
-- Each new unseen set was scored with a newer scanner and scored higher than the one before.
-  Each set is only 4 apps, so a single hole moves the percentage by several points.
+- On apps it had never seen, it does not yet: with the AI reviewer it finds 75% to 85% of the
+  planted holes, and about 1 finding in 5 is a false alarm (unseen sets 3 and 4).
+- The AI reviewer made the largest difference on unseen apps. Round 4, which reached 92.5% on
+  the set it was tuned on, found no more than the previous version on a fresh set.
+- Each set is only 4 apps, so a single hole moves the percentage by several points.

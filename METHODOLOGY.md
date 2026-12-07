@@ -58,6 +58,9 @@ mistake (the before and after numbers are both in RESULTS.md).
   and from then on it is a tuning set. Unseen set 1 is part of the tuning set today. Unseen
   set 2 was scored more than once, so it no longer counts as unseen for new work.
 - Unseen set 3 was scored once, on 2026-12-07.
+- Unseen set 4 is private. It was scored on 2026-12-07 on three scanner versions with one
+  answer key and no tuning in between; the AI reviewer configuration was run twice on one
+  version to show its run-to-run variation.
 
 ## Live probes are read-only
 

@@ -9,7 +9,9 @@ it so the numbers can be checked and other scanners can be measured the same way
 
 **Status (2026-12-07):** an improvement round ("round 4") was tuned on unseen set 3 after it
 was scored, so that set now counts as a tuning set. Its unseen result is the "production" rows
-below; the "round 4" row is a tuned result.
+below; the "round 4" row is a tuned result. A new private set (unseen set 4) was then scored:
+round 4 found no more holes on it than the scanner before round 4. The set 4 apps are not in
+this repository, so that the next round still has an unseen set.
 
 ## Results (CheckVibe)
 
@@ -22,6 +24,8 @@ below; the "round 4" row is a tuned result.
 | Unseen set 3 (4 apps, 40 holes), production, rules only | 72.5% (29/40) | 21% (16 of 76) |
 | Unseen set 3 (4 apps, 40 holes), production, rules + AI reviewer (Pro) | 85% (34/40) | 19% (16 of 84) |
 | Same set after round 4 was tuned on it, rules + AI reviewer (Pro) | 92.5% (37/40) | 11% (9 of 81) |
+| Unseen set 4 (4 apps, 40 holes, private), rules only | 60% (24/40) | 21% (13 of 63) |
+| Unseen set 4 (4 apps, 40 holes, private), rules + AI reviewer (Pro) | 75% to 78% (30 or 31 of 40) | 17% to 20% |
 
 Target: 90% found, 10% false alarms. **Met on the tuning set, not yet met on unseen apps.**
 Details, per-class results and real published vulnerabilities: [RESULTS.md](RESULTS.md).
