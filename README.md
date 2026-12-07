@@ -7,8 +7,9 @@
 a scorer that works with any scanner's output. We built it to measure CheckVibe, and we publish
 it so the numbers can be checked and other scanners can be measured the same way.
 
-**Status:** an improvement round on the scanner is in progress, and these results will be
-updated. Unseen set 3 now counts as a tuning set.
+**Status (2026-12-07):** an improvement round ("round 4") was tuned on unseen set 3 after it
+was scored, so that set now counts as a tuning set. Its unseen result is the "production" rows
+below; the "round 4" row is a tuned result.
 
 ## Results (CheckVibe)
 
@@ -20,6 +21,7 @@ updated. Unseen set 3 now counts as a tuning set.
 | Unseen set 2 (4 apps, 42 holes), rules at round 3 | 62% (26/42) | 25% (15 of 60) |
 | Unseen set 3 (4 apps, 40 holes), production, rules only | 72.5% (29/40) | 21% (16 of 76) |
 | Unseen set 3 (4 apps, 40 holes), production, rules + AI reviewer (Pro) | 85% (34/40) | 19% (16 of 84) |
+| Same set after round 4 was tuned on it, rules + AI reviewer (Pro) | 92.5% (37/40) | 11% (9 of 81) |
 
 Target: 90% found, 10% false alarms. **Met on the tuning set, not yet met on unseen apps.**
 Details, per-class results and real published vulnerabilities: [RESULTS.md](RESULTS.md).

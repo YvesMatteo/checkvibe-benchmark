@@ -19,6 +19,8 @@ Sample data emails were replaced with example.com addresses after scoring; no sc
 | Unseen set 2: 4 apps, 42 holes | rules at round 3 | 62% (26/42) | 25% (15 of 60) | not reported |
 | Unseen set 3: 4 apps, 40 holes | production, rules only | 72.5% (29/40) | 21% (16 of 76) | not reported |
 | Unseen set 3: 4 apps, 40 holes | production, rules + AI reviewer as shown to a Pro customer | 85% (34/40) | 19% (16 of 84) | 13% (8 of 61) |
+| Same set, tuned on for round 4 (not an unseen result) | round 4, rules only | 80% (32/40) | 11% (8 of 71) | 2% (1 of 48) |
+| Same set, tuned on for round 4 (not an unseen result) | round 4, rules + AI reviewer as shown to a Pro customer | 92.5% (37/40) | 11% (9 of 81) | 3% (2 of 58) |
 
 ### Unseen set 3 in detail
 
