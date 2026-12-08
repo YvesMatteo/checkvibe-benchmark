@@ -15,7 +15,9 @@ this repository.
 
 **Update (2026-12-08):** round 5 removed noisy rules and added no new detection; the set 4
 score did not change. Stronger AI reviewer models were compared on set 4 (see
-[RESULTS.md](RESULTS.md)); the production setup was not changed.
+[RESULTS.md](RESULTS.md)); the production setup was not changed. Round 6 fed the API routes
+found in the source code into the live two-user access check; on set 4 it found exactly the
+same holes and was not adopted.
 
 ## Results (CheckVibe)
 
@@ -28,17 +30,19 @@ score did not change. Stronger AI reviewer models were compared on set 4 (see
 | Unseen set 3 (4 apps, 40 holes), production, rules only | 72.5% (29/40) | 21% (16 of 76) |
 | Unseen set 3 (4 apps, 40 holes), production, rules + AI reviewer (Pro) | 85% (34/40) | 19% (16 of 84) |
 | Same set after round 4 was tuned on it, rules + AI reviewer (Pro) | 92.5% (37/40) | 11% (9 of 81) |
-| Unseen set 4 (4 apps, 40 holes, private), rules only | 60% (24/40) | 21% (13 of 63) |
+| Unseen set 4 (4 apps, 40 holes, private), rules only, all surfaces together | 60% (24/40) | 21% (13 of 63) |
 | Unseen set 4 (4 apps, 40 holes, private), rules + AI reviewer (Pro) | 75% to 78% (30 or 31 of 40) | 17% to 20% (13 of 76 to 15 of 76) |
 | Unseen set 4, round 5, rules only | 60% (24/40) | 21% (13 of 63) |
+| Unseen set 4, round 6 (not adopted), rules only | 60% (24/40) | 21% (13 of 63) |
 | Unseen set 4, rules + stronger AI model, medium-confidence findings shown (not in production) | 90% (36/40) | 21% to 24% (19 of 91 to 23 of 96) |
 
 Target: 90% found, 10% false alarms. **Met on the tuning set, not met on unseen apps.** With
 the production setup, unseen apps get 78% to 85% found (sets 4 and 3) and about 1 finding in 5
 is a false alarm. 90% found on unseen apps took a stronger model and medium-confidence
 findings, at 21% to 24% false alarms. More rules stopped paying off on unseen apps; about half
-of the misses are access-control holes, and live, read-only access-control checks are the
-next step being worked on.
+of the misses are access-control holes. Live, read-only access-control checks driven by the
+routes in the source code were tried in round 6 and brought no gain on unseen apps. Rounds 4,
+5 and 6 did not move the set 4 score; a further step would need a fresh unseen set to measure.
 Details, per-class results and real published vulnerabilities: [RESULTS.md](RESULTS.md).
 How it is measured: [METHODOLOGY.md](METHODOLOGY.md).
 

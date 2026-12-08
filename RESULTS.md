@@ -27,6 +27,10 @@ Sample data emails were replaced with example.com addresses after scoring; no sc
 | Unseen set 4 | round 4, rules + AI reviewer, run 1 | 75% (30/40) | 17% (13 of 76) | 17% (9 of 54) |
 | Unseen set 4 | round 4, rules + AI reviewer, run 2 | 75% (30/40) | 20% (15 of 76) | 21% (11 of 53) |
 | Unseen set 4 | round 5, rules only | 60% (24/40) | 21% (13 of 63) | not reported |
+| Unseen set 4 | round 6 (not adopted), rules only | 60% (24/40) | 21% (13 of 63) | not reported |
+
+All unseen set 4 rows count a hole as found if any surface finds it: the source scan, the live
+scan signed out, or the live scan signed in as two test users.
 
 ### Unseen set 4 in detail
 
@@ -43,6 +47,17 @@ between.
 - **Round 5 (2026-12-08) did not change it either.** Round 5 removed six noisy third-party
   rules, capped two more and added no new detection. The rules alone still score 60% (24/40)
   with 21% false alarms (13 of 63).
+- **Round 6 (2026-12-08) did not change it either.** It fed the API routes found in the source
+  code (route files and router mounts across several frameworks) into the live two-user access
+  check as extra read-only GET requests, filling route ids only with ids the two users were
+  shown, never guessed. On sets already seen it added one hole on the tuning set and one on
+  set 2. On set 4 it was active and the score was identical to the run without it, down to
+  every count: 60% (24/40), 13 of 63 false alarms. It was not adopted. The misses come from
+  how the check collects ids and judges answers, not from routes it never saw.
+- **Per surface, rules only:** the source scan alone finds 15 of 40; the signed-out live scan
+  13 of the 22 holes it can reach; the signed-in two-user check 15 of the 34 it can reach.
+  Without the two-user check (no test users set up), rules alone find 23 of 40 (12 of 56 false
+  alarms) and rules + AI reviewer (Pro) 31 of 40 (14 of 72), the same 31 as with it.
 - **Missed by every run of the earlier versions:** weak-jwt 0/2, and one each of error-leak,
   missing-authz, unauth-api, path-traversal and open-redirect.
 - **Missed by every AI reviewer model configuration below:** one error-leak, one open-redirect,
@@ -128,7 +143,9 @@ escaping). Detection here is low.
 - 90% found (36 of 40) was reached on unseen set 4 only with a stronger AI model and
   medium-confidence findings shown, at 21% to 24% false alarms (19 of 91 to 23 of 96).
 - More rules stopped paying off on unseen apps. Round 4, which reached 92.5% on the set it was
-  tuned on, and round 5 did not change the set 4 score.
-- About half of the misses are access-control holes that pattern rules cannot see. The next
-  step being worked on is live, read-only access-control checks.
+  tuned on, round 5 and round 6 did not change the set 4 score.
+- About half of the misses are access-control holes that pattern rules cannot see. Live,
+  read-only access-control checks driven by the routes in the source code were tried in round
+  6 and brought no gain on unseen apps. With the current approaches the gains have stopped; a
+  further step would need a fresh unseen set to be measured honestly.
 - Each set is only 4 apps, so a single hole moves the percentage by several points.
