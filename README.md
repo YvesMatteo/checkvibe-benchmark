@@ -11,7 +11,11 @@ it so the numbers can be checked and other scanners can be measured the same way
 was scored, so that set now counts as a tuning set. Its unseen result is the "production" rows
 below; the "round 4" row is a tuned result. A new private set (unseen set 4) was then scored:
 round 4 found no more holes on it than the scanner before round 4. The set 4 apps are not in
-this repository, so that the next round still has an unseen set.
+this repository.
+
+**Update (2026-12-08):** round 5 removed noisy rules and added no new detection; the set 4
+score did not change. Stronger AI reviewer models were compared on set 4 (see
+[RESULTS.md](RESULTS.md)); the production setup was not changed.
 
 ## Results (CheckVibe)
 
@@ -25,9 +29,16 @@ this repository, so that the next round still has an unseen set.
 | Unseen set 3 (4 apps, 40 holes), production, rules + AI reviewer (Pro) | 85% (34/40) | 19% (16 of 84) |
 | Same set after round 4 was tuned on it, rules + AI reviewer (Pro) | 92.5% (37/40) | 11% (9 of 81) |
 | Unseen set 4 (4 apps, 40 holes, private), rules only | 60% (24/40) | 21% (13 of 63) |
-| Unseen set 4 (4 apps, 40 holes, private), rules + AI reviewer (Pro) | 75% to 78% (30 or 31 of 40) | 17% to 20% |
+| Unseen set 4 (4 apps, 40 holes, private), rules + AI reviewer (Pro) | 75% to 78% (30 or 31 of 40) | 17% to 20% (13 of 76 to 15 of 76) |
+| Unseen set 4, round 5, rules only | 60% (24/40) | 21% (13 of 63) |
+| Unseen set 4, rules + stronger AI model, medium-confidence findings shown (not in production) | 90% (36/40) | 21% to 24% (19 of 91 to 23 of 96) |
 
-Target: 90% found, 10% false alarms. **Met on the tuning set, not yet met on unseen apps.**
+Target: 90% found, 10% false alarms. **Met on the tuning set, not met on unseen apps.** With
+the production setup, unseen apps get 78% to 85% found (sets 4 and 3) and about 1 finding in 5
+is a false alarm. 90% found on unseen apps took a stronger model and medium-confidence
+findings, at 21% to 24% false alarms. More rules stopped paying off on unseen apps; about half
+of the misses are access-control holes, and live, read-only access-control checks are the
+next step being worked on.
 Details, per-class results and real published vulnerabilities: [RESULTS.md](RESULTS.md).
 How it is measured: [METHODOLOGY.md](METHODOLOGY.md).
 
